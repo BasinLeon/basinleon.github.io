@@ -37,15 +37,19 @@
   <link rel="stylesheet" href="/assets/css/site-chrome.css?v=20261118">
   <script src="/assets/js/fiction-reading-theme.js?v=6" defer></script>
   <style>
-    .mosaic-shell { max-width: 820px; margin: 0 auto; padding: clamp(2.5rem, 6vw, 4.5rem) 1.5rem 5rem; }
-    .mosaic-head { margin-bottom: 3rem; border-bottom: 1px solid rgba(180, 148, 86, 0.28); padding-bottom: 2rem; }
+    .mosaic-shell { max-width: 860px; margin: 0 auto; padding: clamp(2.5rem, 6vw, 4.5rem) 1.5rem 5rem; }
+    .mosaic-head { margin-bottom: 3rem; border-bottom: 1px solid rgba(180, 148, 86, 0.28); padding-bottom: 2.25rem; }
     .mosaic-kicker { font-family: 'Manrope', sans-serif; font-size: 0.78rem; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.72; margin: 0 0 0.75rem; }
-    .mosaic-head h1 { font-family: 'Instrument Serif', Georgia, serif; font-size: clamp(2.4rem, 5vw, 3.6rem); font-weight: 400; line-height: 1.05; margin: 0 0 0.75rem; }
-    .mosaic-sub { font-family: 'Libre Caslon Text', Georgia, serif; font-size: 1.08rem; line-height: 1.65; opacity: 0.86; margin: 0 0 1.25rem; }
+    .mosaic-head h1 { font-family: 'Instrument Serif', Georgia, serif; font-size: clamp(2.5rem, 5vw, 3.8rem); font-weight: 400; line-height: 1.04; margin: 0 0 0.75rem; }
+    .mosaic-sub { font-family: 'Libre Caslon Text', Georgia, serif; font-size: 1.08rem; line-height: 1.65; opacity: 0.86; margin: 0 0 1.4rem; }
+    .mosaic-banner { overflow: hidden; border-radius: 6px; margin: 0 0 1.5rem; border: 1px solid rgba(180, 148, 86, 0.35); box-shadow: 0 16px 42px rgba(10, 10, 14, 0.2); }
+    .mosaic-banner img { display: block; width: 100%; height: auto; transform-origin: 58% 48%; animation: mapBreathe 22s ease-in-out infinite alternate; }
+    @keyframes mapBreathe { 0% { transform: scale(1.0); } 100% { transform: scale(1.045) translate3d(-1%, -0.6%, 0); } }
+    @media (prefers-reduced-motion: reduce) { .mosaic-banner img { animation: none; } }
     .mosaic-nav { display: flex; gap: 1.25rem; flex-wrap: wrap; font-family: 'Manrope', sans-serif; font-size: 0.9rem; }
     .mosaic-nav a { text-decoration: none; border-bottom: 1px solid rgba(180, 148, 86, 0.55); padding-bottom: 2px; }
 
-    .mosaic-spine { position: relative; padding-left: 2.25rem; }
+    .mosaic-spine { position: relative; padding-left: 2.35rem; }
     .mosaic-spine::before {
       content: "";
       position: absolute;
@@ -53,37 +57,46 @@
       top: 0.75rem;
       bottom: 0.75rem;
       width: 2px;
-      background: linear-gradient(180deg, rgba(217, 171, 69, 0.7), rgba(120, 110, 95, 0.35), rgba(217, 171, 69, 0.7));
+      background: linear-gradient(180deg, rgba(217, 171, 69, 0.8), rgba(140, 120, 90, 0.35), rgba(217, 171, 69, 0.8));
     }
 
     .room-node {
       position: relative;
-      display: block;
+      display: grid;
+      grid-template-columns: 128px 1fr;
+      gap: 1.25rem;
+      align-items: center;
       text-decoration: none;
       color: inherit;
-      padding: 1.35rem 1.5rem;
-      margin: 1.25rem 0;
+      padding: 1.15rem 1.35rem;
+      margin: 1.35rem 0;
       border: 1px solid rgba(180, 148, 86, 0.34);
       border-radius: 6px;
-      transition: border-color 0.2s ease, transform 0.2s ease;
+      transition: border-color 0.22s ease, transform 0.22s ease, box-shadow 0.22s ease;
     }
-    a.room-node:hover { border-color: rgba(217, 171, 69, 0.85); transform: translateX(3px); }
+    .room-node--queued { grid-template-columns: 1fr; opacity: 0.62; border-style: dashed; cursor: default; }
+    a.room-node:hover { border-color: rgba(217, 171, 69, 0.85); transform: translateX(3px); box-shadow: 0 10px 30px rgba(217, 171, 69, 0.12); }
     .room-node::before {
       content: "";
       position: absolute;
-      left: -2.02rem;
-      top: 1.7rem;
+      left: -2.12rem;
+      top: 50%;
+      transform: translateY(-50%);
       width: 12px;
       height: 12px;
       border-radius: 50%;
       background: #d9ab45;
       box-shadow: 0 0 0 4px rgba(217, 171, 69, 0.16);
     }
-    .room-node--queued { opacity: 0.62; border-style: dashed; cursor: default; }
     .room-node--queued::before { background: transparent; border: 2px solid #b5924a; box-shadow: none; }
-    .room-top { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; font-family: 'Manrope', sans-serif; font-size: 0.78rem; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.74; margin-bottom: 0.35rem; }
-    .room-node h2 { font-family: 'Instrument Serif', Georgia, serif; font-size: 1.75rem; font-weight: 400; margin: 0 0 0.25rem; line-height: 1.15; }
-    .room-enter { font-family: 'Manrope', sans-serif; font-size: 0.86rem; opacity: 0.8; }
+    .room-thumb { width: 128px; height: 80px; object-fit: cover; border-radius: 4px; display: block; }
+    .room-top { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; font-family: 'Manrope', sans-serif; font-size: 0.76rem; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.74; margin-bottom: 0.3rem; }
+    .room-node h2 { font-family: 'Instrument Serif', Georgia, serif; font-size: 1.75rem; font-weight: 400; margin: 0 0 0.2rem; line-height: 1.15; }
+    .room-enter { font-family: 'Manrope', sans-serif; font-size: 0.84rem; opacity: 0.82; }
+    @media (max-width: 600px) {
+      .room-node { grid-template-columns: 1fr; }
+      .room-thumb { width: 100%; height: 150px; }
+    }
 
     .hallway-group { margin: 0.65rem 0 0.65rem 1.15rem; display: flex; flex-direction: column; gap: 0.65rem; }
     .hallway-card {
@@ -91,32 +104,29 @@
       display: block;
       text-decoration: none;
       color: inherit;
-      padding: 0.95rem 1.2rem;
+      padding: 0.9rem 1.2rem;
       border-left: 2px solid rgba(217, 171, 69, 0.45);
       background: rgba(180, 148, 86, 0.05);
       border-radius: 0 4px 4px 0;
-      transition: background 0.2s ease;
+      transition: background 0.2s ease, transform 0.2s ease;
     }
-    a.hallway-card:hover { background: rgba(180, 148, 86, 0.11); }
+    a.hallway-card:hover { background: rgba(180, 148, 86, 0.12); transform: translateX(2px); }
     .hallway-card::before {
       content: "";
       position: absolute;
-      left: -3.17rem;
-      top: 1.3rem;
-      width: 1.95rem;
+      left: -3.27rem;
+      top: 1.35rem;
+      width: 2.05rem;
       height: 1px;
-      background: rgba(217, 171, 69, 0.4);
+      background: rgba(217, 171, 69, 0.42);
     }
     .hallway-meta { font-family: 'Manrope', sans-serif; font-size: 0.74rem; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.7; margin-bottom: 0.2rem; }
-    .hallway-title { font-family: 'Instrument Serif', Georgia, serif; font-size: 1.32rem; margin: 0 0 0.35rem; }
+    .hallway-title { font-family: 'Instrument Serif', Georgia, serif; font-size: 1.34rem; margin: 0 0 0.4rem; }
+    /* Open joining-line slot held visibly blank for Leon's own hand */
     .joining-slot {
-      font-family: 'Libre Caslon Text', Georgia, serif;
-      font-style: italic;
-      font-size: 0.92rem;
-      opacity: 0.65;
-      border-top: 1px dashed rgba(180, 148, 86, 0.35);
-      padding-top: 0.35rem;
-      margin: 0;
+      height: 0.75rem;
+      border-bottom: 1px dotted rgba(180, 148, 86, 0.42);
+      margin: 0.15rem 0 0;
     }
     .mosaic-foot { margin-top: 3.5rem; padding-top: 1.5rem; border-top: 1px solid rgba(180, 148, 86, 0.25); font-family: 'Libre Caslon Text', Georgia, serif; font-style: italic; opacity: 0.8; }
   </style>
@@ -140,6 +150,9 @@
       <p class="mosaic-kicker">Sam &amp; Ink · Book Two · Walkable Mosaic</p>
       <h1>The Fragment Map</h1>
       <p class="mosaic-sub">Stories are rooms. Fragments are the hallways between them. Walk Book Two in canonical order, from Chapter 00 through Chapter 11.</p>
+      <div class="mosaic-banner">
+        <img src="/assets/img/fiction/sam-and-ink-wraparound-v3-web.webp" alt="Sam and Ink wraparound cover: Silicon Valley hills at night, open manuscript under brass lamp, unclaimed chair, and stage" width="2295" height="1665" decoding="async">
+      </div>
       <nav class="mosaic-nav" aria-label="Book Two navigation">
         <a href="/blog/fiction/sam-and-ink/">← Back to Book Two Room</a>
         <a href="/blog/fiction/">Illustrated Fiction Folio</a>
@@ -149,164 +162,209 @@
     <section class="mosaic-spine" aria-label="Book Two rooms and fragment hallways">
 
       <a class="room-node" href="/fiction/the-vanishing-archive/">
-        <div class="room-top"><span>Chapter 00 · Room</span><span>Open</span></div>
-        <h2>The Vanishing Archive</h2>
-        <span class="room-enter">Enter room →</span>
+        <img class="room-thumb" src="/assets/img/fiction/vanishing-archive-v1.webp" alt="The Vanishing Archive plate" width="128" height="80" loading="lazy">
+        <div>
+          <div class="room-top"><span>Chapter 00 · Room</span><span>Open</span></div>
+          <h2>The Vanishing Archive</h2>
+          <span class="room-enter">Enter room →</span>
+        </div>
       </a>
 
       <div class="hallway-group" aria-label="Hallways between Chapter 00 and Chapter 01">
         <a class="hallway-card" href="/blog/posts/fragment-06.html">
           <div class="hallway-meta">Hallway · Fragment 06 · Between 00 and 01</div>
           <p class="hallway-title">cleaner</p>
-          <p class="joining-slot">[ Joining line open for Leon's hand ]</p>
+          <!-- Joining line open for Leon's hand -->
+          <div class="joining-slot" aria-label="Open joining line"></div>
         </a>
         <a class="hallway-card" href="/blog/posts/fragment-07.html">
           <div class="hallway-meta">Hallway · Fragment 07 · Between 00 and 01</div>
           <p class="hallway-title">the window</p>
-          <p class="joining-slot">[ Joining line open for Leon's hand ]</p>
+          <!-- Joining line open for Leon's hand -->
+          <div class="joining-slot" aria-label="Open joining line"></div>
         </a>
       </div>
 
       <a class="room-node" href="/blog/posts/sam-ink-the-typewriter.html">
-        <div class="room-top"><span>Chapter 01 · Room</span><span>Open</span></div>
-        <h2>The Typewriter</h2>
-        <span class="room-enter">Enter room →</span>
+        <img class="room-thumb" src="/assets/img/fiction/the-typewriter-v1-800.webp" alt="The Typewriter plate" width="128" height="80" loading="lazy">
+        <div>
+          <div class="room-top"><span>Chapter 01 · Room</span><span>Open</span></div>
+          <h2>The Typewriter</h2>
+          <span class="room-enter">Enter room →</span>
+        </div>
       </a>
 
       <div class="hallway-group" aria-label="Hallways between Chapter 01 and Chapter 02">
         <a class="hallway-card" href="/blog/posts/fragment-09.html">
           <div class="hallway-meta">Hallway · Fragment 09 · Between 01 and 02</div>
           <p class="hallway-title">the interruption</p>
-          <p class="joining-slot">[ Joining line open for Leon's hand ]</p>
+          <!-- Joining line open for Leon's hand -->
+          <div class="joining-slot" aria-label="Open joining line"></div>
         </a>
         <a class="hallway-card" href="/blog/posts/fragment-10.html">
           <div class="hallway-meta">Hallway · Fragment 10 · Between 01 and 02</div>
           <p class="hallway-title">the pause</p>
-          <p class="joining-slot">[ Joining line open for Leon's hand ]</p>
+          <!-- Joining line open for Leon's hand -->
+          <div class="joining-slot" aria-label="Open joining line"></div>
         </a>
       </div>
 
       <a class="room-node" href="/blog/posts/sam-ink-the-outage.html">
-        <div class="room-top"><span>Chapter 02 · Room</span><span>Open</span></div>
-        <h2>The Outage</h2>
-        <span class="room-enter">Enter room →</span>
+        <img class="room-thumb" src="/assets/img/fiction/the-outage-v1-800.webp" alt="The Outage plate" width="128" height="80" loading="lazy">
+        <div>
+          <div class="room-top"><span>Chapter 02 · Room</span><span>Open</span></div>
+          <h2>The Outage</h2>
+          <span class="room-enter">Enter room →</span>
+        </div>
       </a>
 
       <div class="hallway-group" aria-label="Hallways between Chapter 02 and Chapter 03">
         <a class="hallway-card" href="/blog/posts/fragment-08.html">
           <div class="hallway-meta">Hallway · Fragment 08 · Between 02 and 03</div>
           <p class="hallway-title">the room</p>
-          <p class="joining-slot">[ Joining line open for Leon's hand ]</p>
+          <!-- Joining line open for Leon's hand -->
+          <div class="joining-slot" aria-label="Open joining line"></div>
         </a>
         <a class="hallway-card" href="/blog/posts/fragment-11.html">
           <div class="hallway-meta">Hallway · Fragment 11 · Between 02 and 03</div>
           <p class="hallway-title">the mirror</p>
-          <p class="joining-slot">[ Joining line open for Leon's hand ]</p>
+          <!-- Joining line open for Leon's hand -->
+          <div class="joining-slot" aria-label="Open joining line"></div>
         </a>
       </div>
 
       <a class="room-node" href="/blog/posts/the-archive-was-empty.html">
-        <div class="room-top"><span>Chapter 03 · Room</span><span>Open</span></div>
-        <h2>The Archive Was Empty</h2>
-        <span class="room-enter">Enter room →</span>
+        <img class="room-thumb" src="/assets/img/fiction/vanishing-archive-v1.webp" alt="The Archive Was Empty plate" width="128" height="80" loading="lazy">
+        <div>
+          <div class="room-top"><span>Chapter 03 · Room</span><span>Open</span></div>
+          <h2>The Archive Was Empty</h2>
+          <span class="room-enter">Enter room →</span>
+        </div>
       </a>
 
       <div class="hallway-group" aria-label="Hallways between Chapter 03 and Chapter 04">
         <a class="hallway-card" href="/blog/posts/fragment-14.html">
           <div class="hallway-meta">Hallway · Fragment 14 · Between 03 and 04</div>
           <p class="hallway-title">signal survives distortion</p>
-          <p class="joining-slot">[ Joining line open for Leon's hand ]</p>
+          <!-- Joining line open for Leon's hand -->
+          <div class="joining-slot" aria-label="Open joining line"></div>
         </a>
         <a class="hallway-card" href="/blog/posts/fragment-17.html">
           <div class="hallway-meta">Hallway · Fragment 17 · Between 03 and 04</div>
           <p class="hallway-title">never neutral</p>
-          <p class="joining-slot">[ Joining line open for Leon's hand ]</p>
+          <!-- Joining line open for Leon's hand -->
+          <div class="joining-slot" aria-label="Open joining line"></div>
         </a>
       </div>
 
       <a class="room-node" href="/blog/posts/sam-ink-the-signal.html">
-        <div class="room-top"><span>Chapter 04 · Room</span><span>Open</span></div>
-        <h2>The Signal</h2>
-        <span class="room-enter">Enter room →</span>
+        <img class="room-thumb" src="/assets/img/fiction/the-signal-v1-800.webp" alt="The Signal plate" width="128" height="80" loading="lazy">
+        <div>
+          <div class="room-top"><span>Chapter 04 · Room</span><span>Open</span></div>
+          <h2>The Signal</h2>
+          <span class="room-enter">Enter room →</span>
+        </div>
       </a>
 
       <div class="hallway-group" aria-label="Hallways between Chapter 04 and Chapter 05">
         <a class="hallway-card" href="/blog/posts/fragment-12.html">
           <div class="hallway-meta">Hallway · Fragment 12 · Between 04 and 05</div>
           <p class="hallway-title">five rooms</p>
-          <p class="joining-slot">[ Joining line open for Leon's hand ]</p>
+          <!-- Joining line open for Leon's hand -->
+          <div class="joining-slot" aria-label="Open joining line"></div>
         </a>
         <a class="hallway-card" href="/blog/posts/fragment-13.html">
           <div class="hallway-meta">Hallway · Fragment 13 · Between 04 and 05</div>
           <p class="hallway-title">anyone can enter</p>
-          <p class="joining-slot">[ Joining line open for Leon's hand ]</p>
+          <!-- Joining line open for Leon's hand -->
+          <div class="joining-slot" aria-label="Open joining line"></div>
         </a>
       </div>
 
       <a class="room-node" href="/blog/posts/sam-ink-note-in-the-other-room.html">
-        <div class="room-top"><span>Chapter 05 · Room</span><span>Open</span></div>
-        <h2>The Note in the Other Room</h2>
-        <span class="room-enter">Enter room →</span>
+        <img class="room-thumb" src="/assets/img/fiction/note-other-room-v1-800.webp" alt="The Note in the Other Room plate" width="128" height="80" loading="lazy">
+        <div>
+          <div class="room-top"><span>Chapter 05 · Room</span><span>Open</span></div>
+          <h2>The Note in the Other Room</h2>
+          <span class="room-enter">Enter room →</span>
+        </div>
       </a>
 
       <div class="hallway-group" aria-label="Hallways between Chapter 05 and Chapter 06">
         <a class="hallway-card" href="/blog/posts/fragment-16.html">
           <div class="hallway-meta">Hallway · Fragment 16 · Between 05 and 06</div>
           <p class="hallway-title">when nobody needs</p>
-          <p class="joining-slot">[ Joining line open for Leon's hand ]</p>
+          <!-- Joining line open for Leon's hand -->
+          <div class="joining-slot" aria-label="Open joining line"></div>
         </a>
       </div>
 
       <a class="room-node" href="/blog/posts/the-archivist-letter-004.html">
-        <div class="room-top"><span>Chapter 06 · Room</span><span>Open</span></div>
-        <h2>The Archivist: Letter 004</h2>
-        <span class="room-enter">Enter room →</span>
+        <img class="room-thumb" src="/assets/img/fiction/letter-004-v1-800.webp" alt="The Archivist: Letter 004 plate" width="128" height="80" loading="lazy">
+        <div>
+          <div class="room-top"><span>Chapter 06 · Room</span><span>Open</span></div>
+          <h2>The Archivist: Letter 004</h2>
+          <span class="room-enter">Enter room →</span>
+        </div>
       </a>
 
       <div class="hallway-group" aria-label="Hallways between Chapter 06 and Chapter 07">
         <a class="hallway-card" href="/blog/posts/fragment-15.html">
           <div class="hallway-meta">Hallway · Fragment 15 · Between 06 and 07</div>
           <p class="hallway-title">i fed the machine</p>
-          <p class="joining-slot">[ Joining line open for Leon's hand ]</p>
+          <!-- Joining line open for Leon's hand -->
+          <div class="joining-slot" aria-label="Open joining line"></div>
         </a>
       </div>
 
       <a class="room-node" href="/blog/posts/sam-ink-starlight-map.html">
-        <div class="room-top"><span>Chapter 07 · Room</span><span>Open</span></div>
-        <h2>The Map Made of Starlight</h2>
-        <span class="room-enter">Enter room →</span>
+        <img class="room-thumb" src="/assets/img/fiction/starlight-map-v1.webp" alt="The Map Made of Starlight plate" width="128" height="80" loading="lazy">
+        <div>
+          <div class="room-top"><span>Chapter 07 · Room</span><span>Open</span></div>
+          <h2>The Map Made of Starlight</h2>
+          <span class="room-enter">Enter room →</span>
+        </div>
       </a>
 
-      <div class="hallway-group" aria-label="Open hallway slot ahead of Chapter 08">
-        <div class="hallway-card" aria-disabled="true" style="opacity:0.65;">
-          <div class="hallway-meta">Hallway · Fragment 18 · Pending shelf verification</div>
-          <p class="hallway-title">Unshelved in repo (awaiting Ink verification and Leon's tap)</p>
-          <p class="joining-slot">[ Joining line open for Leon's hand ]</p>
+      <div class="hallway-group" aria-label="Forthcoming hallway ahead of Chapter 08">
+        <div class="hallway-card" aria-disabled="true" style="opacity:0.62;">
+          <div class="hallway-meta">Hallway · Fragment 18 · Forthcoming</div>
+          <p class="hallway-title">Next hallway opening soon</p>
+          <!-- Joining line open for Leon's hand -->
+          <div class="joining-slot" aria-label="Open joining line"></div>
         </div>
       </div>
 
       <div class="room-node room-node--queued" aria-disabled="true">
-        <div class="room-top"><span>Chapter 08 · Room</span><span>Forthcoming</span></div>
-        <h2>The Deleted Sentence</h2>
-        <span class="room-enter">Queued on the map</span>
+        <div>
+          <div class="room-top"><span>Chapter 08 · Room</span><span>Forthcoming</span></div>
+          <h2>The Deleted Sentence</h2>
+          <span class="room-enter">Queued on the map</span>
+        </div>
       </div>
 
       <div class="room-node room-node--queued" aria-disabled="true">
-        <div class="room-top"><span>Chapter 09 · Room</span><span>Forthcoming</span></div>
-        <h2>The Quarterly Report</h2>
-        <span class="room-enter">Queued on the map</span>
+        <div>
+          <div class="room-top"><span>Chapter 09 · Room</span><span>Forthcoming</span></div>
+          <h2>The Quarterly Report</h2>
+          <span class="room-enter">Queued on the map</span>
+        </div>
       </div>
 
       <div class="room-node room-node--queued" aria-disabled="true">
-        <div class="room-top"><span>Chapter 10 · Room</span><span>Forthcoming</span></div>
-        <h2>The Daughter's Key</h2>
-        <span class="room-enter">Queued on the map</span>
+        <div>
+          <div class="room-top"><span>Chapter 10 · Room</span><span>Forthcoming</span></div>
+          <h2>The Daughter's Key</h2>
+          <span class="room-enter">Queued on the map</span>
+        </div>
       </div>
 
       <div class="room-node room-node--queued" aria-disabled="true">
-        <div class="room-top"><span>Chapter 11 · Room</span><span>Forthcoming</span></div>
-        <h2>The Light That Stayed Red</h2>
-        <span class="room-enter">Queued on the map</span>
+        <div>
+          <div class="room-top"><span>Chapter 11 · Room</span><span>Forthcoming</span></div>
+          <h2>The Light That Stayed Red</h2>
+          <span class="room-enter">Queued on the map</span>
+        </div>
       </div>
 
     </section>
