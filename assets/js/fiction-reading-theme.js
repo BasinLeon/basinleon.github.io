@@ -6,6 +6,7 @@
     { part: 'Part I · The Sam & Ink Cycle', num: '00', title: 'The Vanishing Archive', href: '/fiction/the-vanishing-archive/', mins: '2 min' },
     { part: 'Part I · The Sam & Ink Cycle', num: '01', title: 'The Typewriter', href: '/blog/posts/sam-ink-the-typewriter.html', mins: '4 min' },
     { part: 'Part I · The Sam & Ink Cycle', num: '02', title: 'The Outage', href: '/blog/posts/sam-ink-the-outage.html', mins: '4 min' },
+    { part: 'Part I · The Sam & Ink Cycle', num: '08', title: 'The Deleted Sentence', href: '/blog/posts/sam-ink-the-deleted-sentence.html', mins: '3 min' },
     { part: 'Part I · The Sam & Ink Cycle', num: '03', title: 'The Note in the Other Room', href: '/blog/posts/sam-ink-note-in-the-other-room.html', mins: '3 min' },
     { part: 'Part I · The Sam & Ink Cycle', num: '04', title: 'The Map Made of Starlight', href: '/blog/posts/sam-ink-starlight-map.html', mins: '7 min' },
     { part: 'Part I · The Sam & Ink Cycle', num: '05', title: 'The Signal', href: '/blog/posts/sam-ink-the-signal.html', mins: '3 min' },
