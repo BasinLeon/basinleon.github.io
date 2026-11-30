@@ -31,6 +31,7 @@ test('Book Two funnel SQL tracks hub, map walk-throughs, reel plays, chapters, h
   add.run('2026-11-29 10:02:20', 'Engaged Visit', 's1', 'v1', '/fiction/the-vanishing-archive/', '', '', null);
   add.run('2026-11-29 10:02:40', 'Scroll Depth', 's1', 'v1', '/fiction/the-vanishing-archive/', '', '', 75);
   add.run('2026-11-29 10:03:00', 'Scroll Depth', 's1', 'v1', '/fiction/the-vanishing-archive/', '', '', 100);
+  add.run('2026-11-29 10:03:05', 'Conversion', 's1', 'v1', '/fiction/the-vanishing-archive/', 'Reader interest', 'audio-play', null);
   add.run('2026-11-29 10:03:10', 'Conversion', 's1', 'v1', '/fiction/the-vanishing-archive/', 'Reader interest', 'subscription-outbound', null);
 
   // Session 2: Lands directly on Fragment 17 -> 75% scroll -> Substack click
@@ -39,9 +40,10 @@ test('Book Two funnel SQL tracks hub, map walk-throughs, reel plays, chapters, h
   add.run('2026-11-29 11:00:35', 'Scroll Depth', 's2', 'v2', '/blog/posts/fragment-17.html', '', '', 75);
   add.run('2026-11-29 11:00:40', 'Conversion', 's2', 'v2', '/blog/posts/fragment-17.html', 'Reader interest', 'subscription-outbound', null);
 
-  // Session 3: Map first, then Hub (should NOT count as hub_to_map)
+  // Session 3: Map first, then Hub (should NOT count as hub_to_map), then unwritten 08 preview shell (should NOT count as finished chapter)
   add.run('2026-11-29 12:00:00', 'Pageview', 's3', 'v3', BOOK_TWO_MAP, '', '', null);
   add.run('2026-11-29 12:01:00', 'Pageview', 's3', 'v3', BOOK_TWO_HUB, '', '', null);
+  add.run('2026-11-29 12:02:00', 'Pageview', 's3', 'v3', '/blog/posts/sam-ink-the-deleted-sentence.html', '', '', null);
 
   // Session 4: Non-Book-Two page (should be excluded)
   add.run('2026-11-29 12:05:00', 'Pageview', 's4', 'v4', '/work-with-me/', '', '', null);
@@ -58,6 +60,7 @@ test('Book Two funnel SQL tracks hub, map walk-throughs, reel plays, chapters, h
     hub_to_chapter: 1,
     map_to_chapter: 1,
     chapter_sessions: 1,
+    audio_plays: 1,
     fragment_sessions: 1,
     substack_clicks: 2
   });

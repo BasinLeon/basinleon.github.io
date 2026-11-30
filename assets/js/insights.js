@@ -396,20 +396,32 @@
     record('Conversion', {category: 'Reader interest', action: method, destination: location.pathname, label: 'Fiction: share', region: 'article'});
   });
 
-  const trackedVideos = new WeakSet();
+  const trackedMedia = new WeakSet();
   document.addEventListener('play', function (event) {
-    const video = event.target;
-    if (!video || video.tagName !== 'VIDEO') return;
-    if (!video.dataset?.trackVideo && !video.closest('#book-reel')) return;
-    if (trackedVideos.has(video)) return;
-    trackedVideos.add(video);
-    const mediaSrc = video.currentSrc || video.getAttribute('src') || video.querySelector('source')?.getAttribute('src') || location.pathname;
+    const media = event.target;
+    if (!media || (media.tagName !== 'VIDEO' && media.tagName !== 'AUDIO')) return;
+    if (trackedMedia.has(media)) return;
+    if (media.tagName === 'VIDEO') {
+      if (!media.dataset?.trackVideo && !media.closest('#book-reel')) return;
+      trackedMedia.add(media);
+      const mediaSrc = media.currentSrc || media.getAttribute('src') || media.querySelector('source')?.getAttribute('src') || location.pathname;
+      record('Conversion', {
+        category: 'Reader interest',
+        action: 'reel-play',
+        destination: cleanPath(mediaSrc),
+        label: cleanLabel(media.dataset?.trackVideo || 'Sam & Ink: 60s Studio Reel'),
+        region: 'video'
+      });
+      return;
+    }
+    trackedMedia.add(media);
+    const audioSrc = media.currentSrc || media.getAttribute('src') || media.querySelector('source')?.getAttribute('src') || location.pathname;
     record('Conversion', {
       category: 'Reader interest',
-      action: 'reel-play',
-      destination: cleanPath(mediaSrc),
-      label: cleanLabel(video.dataset?.trackVideo || 'Sam & Ink: 60s Studio Reel'),
-      region: 'video'
+      action: 'audio-play',
+      destination: cleanPath(audioSrc),
+      label: cleanLabel(media.dataset?.trackAudio || 'Studio narration'),
+      region: 'audio'
     });
   }, true);
 

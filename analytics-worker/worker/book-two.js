@@ -12,7 +12,7 @@ export const BOOK_TWO_PAGES = [
   { path: '/blog/posts/sam-ink-note-in-the-other-room.html', kind: 'chapter', code: '05', title: 'The Note in the Other Room' },
   { path: '/blog/posts/the-archivist-letter-004.html', kind: 'chapter', code: '06', title: 'The Archivist: Letter 004' },
   { path: '/blog/posts/sam-ink-starlight-map.html', kind: 'chapter', code: '07', title: 'The Map Made of Starlight' },
-  { path: '/blog/posts/sam-ink-the-deleted-sentence.html', kind: 'chapter', code: '08', title: 'The Deleted Sentence (Preview)' },
+  { path: '/blog/posts/sam-ink-the-deleted-sentence.html', kind: 'preview', code: '08', title: 'The Deleted Sentence (Preview shell, unwritten)' },
   { path: '/blog/posts/fragment-06.html', kind: 'fragment', code: 'F06', title: 'Fragment 06' },
   { path: '/blog/posts/fragment-07.html', kind: 'fragment', code: 'F07', title: 'Fragment 07' },
   { path: '/blog/posts/fragment-08.html', kind: 'fragment', code: 'F08', title: 'Fragment 08' },
@@ -84,6 +84,7 @@ SELECT
      WHERE v.session_hash = m.session_hash AND v.kind = 'chapter' AND v.id > m.first_id
    )) AS map_to_chapter,
   (SELECT COUNT(DISTINCT session_hash) FROM views WHERE kind = 'chapter') AS chapter_sessions,
+  (SELECT COUNT(DISTINCT session_hash) FROM scoped WHERE event_type = 'Conversion' AND conversion_action = 'audio-play') AS audio_plays,
   (SELECT COUNT(DISTINCT session_hash) FROM views WHERE kind = 'fragment') AS fragment_sessions,
   (SELECT COALESCE(SUM(CASE WHEN event_type = 'Conversion' AND conversion_action = 'subscription-outbound' THEN 1 ELSE 0 END), 0) FROM scoped) AS substack_clicks`;
 
@@ -111,7 +112,8 @@ SELECT
   COUNT(DISTINCT CASE WHEN s.event_type = 'Scroll Depth' AND s.depth >= 75 THEN s.session_hash END) AS deep_scrolls,
   COUNT(DISTINCT CASE WHEN s.event_type = 'Scroll Depth' AND s.depth >= 100 THEN s.session_hash END) AS completed,
   COALESCE(SUM(CASE WHEN s.event_type = 'Conversion' AND s.conversion_action = 'subscription-outbound' THEN 1 ELSE 0 END), 0) AS substack_clicks,
-  COUNT(DISTINCT CASE WHEN s.event_type = 'Conversion' AND s.conversion_action = 'reel-play' THEN s.session_hash END) AS reel_plays
+  COUNT(DISTINCT CASE WHEN s.event_type = 'Conversion' AND s.conversion_action = 'reel-play' THEN s.session_hash END) AS reel_plays,
+  COUNT(DISTINCT CASE WHEN s.event_type = 'Conversion' AND s.conversion_action = 'audio-play' THEN s.session_hash END) AS audio_plays
 FROM catalog c
 LEFT JOIN scoped s ON s.page = c.path
 GROUP BY c.position, c.path, c.kind, c.code, c.title

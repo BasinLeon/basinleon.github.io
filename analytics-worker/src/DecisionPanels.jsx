@@ -119,7 +119,7 @@ export function BookTwoFunnel({ report }) {
         {[
           ['all', 'All Book Two'],
           ['hub-map', 'Hub & Map'],
-          ['chapters', 'Chapters (00-08)'],
+          ['chapters', 'Chapters (00-07)'],
           ['fragments', 'Fragments (06-18)']
         ].map(([key, label]) => (
           <button
@@ -147,9 +147,9 @@ export function BookTwoFunnel({ report }) {
         <small>{summary.hub_to_map || 0} hub → map walk-throughs ({rate(summary.hub_to_map, summary.hub_visits)})</small>
       </div>
       <div className="book-two-card">
-        <span>Chapter Rooms (00-08)</span>
+        <span>Chapter Rooms (00-07)</span>
         <strong>{summary.chapter_sessions || 0}</strong>
-        <small>{summary.hub_to_chapter || 0} from hub · {summary.map_to_chapter || 0} from map</small>
+        <small>{summary.hub_to_chapter || 0} from hub · {summary.map_to_chapter || 0} from map · {summary.audio_plays || 0} narration plays</small>
       </div>
       <div className="book-two-card">
         <span>Fragment Hallways (06-18)</span>
@@ -172,6 +172,7 @@ export function BookTwoFunnel({ report }) {
             <th scope="col">15s Engaged</th>
             <th scope="col">75% Read</th>
             <th scope="col">100% Read</th>
+            <th scope="col">Audio / Reel</th>
             <th scope="col">Substack Clicks</th>
           </tr>
         </thead>
@@ -181,18 +182,18 @@ export function BookTwoFunnel({ report }) {
               <th scope="row">
                 <span className="book-two-code">{row.code}</span>{' '}
                 <a href={`https://basinleon.github.io${row.path}`} target="_blank" rel="noreferrer">{row.title}</a>
-                {row.kind === 'hub' && <small className="book-two-sub">Studio Reel plays: {row.reel_plays || 0}</small>}
               </th>
               <td>{row.visits || 0}</td>
               <td>{row.engaged || 0}{row.visits ? ` · ${rate(row.engaged, row.visits)}` : ''}</td>
               <td>{row.deep_scrolls || 0}{row.visits ? ` · ${rate(row.deep_scrolls, row.visits)}` : ''}</td>
               <td>{row.completed || 0}{row.visits ? ` · ${rate(row.completed, row.visits)}` : ''}</td>
+              <td>{row.kind === 'hub' ? `${row.reel_plays || 0} reel` : row.kind === 'chapter' ? `${row.audio_plays || 0} audio` : '-'}</td>
               <td>{row.substack_clicks || 0}</td>
             </tr>
           ))}
         </tbody>
       </table>
     </div>
-    <p>Visits, engaged sessions, and read depths count distinct anonymous sessions per page inside the selected UTC window. Walk-throughs (Hub → Map, Hub → Chapter, Map → Chapter) require both pageviews in the same session in order. Studio Reel plays count once per session from deployment forward. Substack clicks measure outbound intent, not confirmed subscribers.</p>
+    <p>Visits, engaged sessions, and read depths count distinct anonymous sessions per page inside the selected UTC window. Chapter Rooms count finished chapters 00 through 07 only; 08 remains listed separately as an unwritten preview shell. Walk-throughs (Hub → Map, Hub → Chapter, Map → Chapter) require both pageviews in the same session in order. Studio Narration audio plays and Hub Studio Reel plays count once per session from deployment forward. Substack clicks measure outbound intent, not confirmed subscribers.</p>
   </section>;
 }
