@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { healthAttention } from '../worker/system-state.js';
 const labels={unique_visitors:'Unique visitors',visits:'Visits',engaged_visits:'Engaged visits',conversion_actions:'Conversion actions',request_clicks:'Request clicks',form_starts:'Form starts',email_actions:'Email actions'};
 export function ReleaseComparison({comparison}) {
@@ -91,5 +91,108 @@ export function FragmentFollowThrough({ report }) {
     </div>
     <p>A landing is a session whose first recorded pageview was this piece, from any source. Each row starts at the later of its verified coverage date or the selected window. Both rates use landing sessions. Repeat clicks count once.</p>
     <p>An open requires a matching destination pageview in the same session. The match allows a click event to arrive up to 10 seconds after its destination pageview.</p>
+  </section>;
+}
+
+export function BookTwoFunnel({ report }) {
+  const [filter, setFilter] = useState('all');
+  if (!report) return null;
+  const summary = report.summary || {};
+  const pages = report.pages || [];
+  const rate = (n, d) => d ? `${Math.round((Number(n || 0) / Number(d)) * 100)}%` : '0%';
+  const visible = pages.filter((row) => {
+    if (filter === 'all') return true;
+    if (filter === 'hub-map') return row.kind === 'hub' || row.kind === 'map';
+    if (filter === 'chapters') return row.kind === 'chapter';
+    if (filter === 'fragments') return row.kind === 'fragment';
+    return true;
+  });
+
+  return <section className="panel writing-report book-two-funnel" aria-labelledby="book-two-funnel-title">
+    <div className="book-two-header">
+      <div>
+        <p className="eyebrow">Book Two · Fiction Funnel</p>
+        <h2 id="book-two-funnel-title">Sam &amp; Ink: Hub, Map, Chapters &amp; Hallways</h2>
+        <p className="coverage-note">{report.since} → {report.until} UTC</p>
+      </div>
+      <div className="book-two-filters" role="group" aria-label="Filter Book Two pages">
+        {[
+          ['all', 'All Book Two'],
+          ['hub-map', 'Hub & Map'],
+          ['chapters', 'Chapters (00-08)'],
+          ['fragments', 'Fragments (06-18)']
+        ].map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            className={filter === key ? 'active' : ''}
+            aria-pressed={filter === key}
+            onClick={() => setFilter(key)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </div>
+
+    <div className="book-two-summary">
+      <div className="book-two-card">
+        <span>Book Two Hub</span>
+        <strong>{summary.hub_visits || 0}</strong>
+        <small>{summary.hub_engaged || 0} engaged (15s+) · {summary.reel_plays || 0} studio reel plays</small>
+      </div>
+      <div className="book-two-card">
+        <span>Fragment Map</span>
+        <strong>{summary.map_visits || 0}</strong>
+        <small>{summary.hub_to_map || 0} hub → map walk-throughs ({rate(summary.hub_to_map, summary.hub_visits)})</small>
+      </div>
+      <div className="book-two-card">
+        <span>Chapter Rooms (00-08)</span>
+        <strong>{summary.chapter_sessions || 0}</strong>
+        <small>{summary.hub_to_chapter || 0} from hub · {summary.map_to_chapter || 0} from map</small>
+      </div>
+      <div className="book-two-card">
+        <span>Fragment Hallways (06-18)</span>
+        <strong>{summary.fragment_sessions || 0}</strong>
+        <small>{summary.book_two_sessions || 0} total Book Two sessions</small>
+      </div>
+      <div className="book-two-card">
+        <span>Substack Subscribe Clicks</span>
+        <strong>{summary.substack_clicks || 0}</strong>
+        <small>Outbound subscribe intent across Book Two</small>
+      </div>
+    </div>
+
+    <div className="report-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Room / Hallway</th>
+            <th scope="col">Visits</th>
+            <th scope="col">15s Engaged</th>
+            <th scope="col">75% Read</th>
+            <th scope="col">100% Read</th>
+            <th scope="col">Substack Clicks</th>
+          </tr>
+        </thead>
+        <tbody>
+          {visible.map((row) => (
+            <tr key={row.path}>
+              <th scope="row">
+                <span className="book-two-code">{row.code}</span>{' '}
+                <a href={`https://basinleon.github.io${row.path}`} target="_blank" rel="noreferrer">{row.title}</a>
+                {row.kind === 'hub' && <small className="book-two-sub">Studio Reel plays: {row.reel_plays || 0}</small>}
+              </th>
+              <td>{row.visits || 0}</td>
+              <td>{row.engaged || 0}{row.visits ? ` · ${rate(row.engaged, row.visits)}` : ''}</td>
+              <td>{row.deep_scrolls || 0}{row.visits ? ` · ${rate(row.deep_scrolls, row.visits)}` : ''}</td>
+              <td>{row.completed || 0}{row.visits ? ` · ${rate(row.completed, row.visits)}` : ''}</td>
+              <td>{row.substack_clicks || 0}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p>Visits, engaged sessions, and read depths count distinct anonymous sessions per page inside the selected UTC window. Walk-throughs (Hub → Map, Hub → Chapter, Map → Chapter) require both pageviews in the same session in order. Studio Reel plays count once per session from deployment forward. Substack clicks measure outbound intent, not confirmed subscribers.</p>
   </section>;
 }

@@ -396,6 +396,23 @@
     record('Conversion', {category: 'Reader interest', action: method, destination: location.pathname, label: 'Fiction: share', region: 'article'});
   });
 
+  const trackedVideos = new WeakSet();
+  document.addEventListener('play', function (event) {
+    const video = event.target;
+    if (!video || video.tagName !== 'VIDEO') return;
+    if (!video.dataset?.trackVideo && !video.closest('#book-reel')) return;
+    if (trackedVideos.has(video)) return;
+    trackedVideos.add(video);
+    const mediaSrc = video.currentSrc || video.getAttribute('src') || video.querySelector('source')?.getAttribute('src') || location.pathname;
+    record('Conversion', {
+      category: 'Reader interest',
+      action: 'reel-play',
+      destination: cleanPath(mediaSrc),
+      label: cleanLabel(video.dataset?.trackVideo || 'Sam & Ink: 60s Studio Reel'),
+      region: 'video'
+    });
+  }, true);
+
   const funnelStep = body.dataset.lbFunnelStep;
   if (funnelStep) record("Hiring Funnel View", { step: funnelStep });
 
