@@ -412,7 +412,7 @@
             }
 
             Promise.all([
-                fetch('/data/posts.json?v=20261119').then(response => {
+                fetch('/data/posts.json?v=20261209').then(response => {
                     if (!response.ok) throw new Error(`Archive request failed: ${response.status}`);
                     return response.json();
                 }),

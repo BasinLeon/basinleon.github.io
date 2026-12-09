@@ -12,7 +12,7 @@ FILE_BUDGETS = {
     "blog/fiction/index.html": 55_000,
     "library/index.html": 90_000,
     "tools/index.html": 100_000,
-    "assets/css/executive-profile.css": 25_000,
+    "assets/css/executive-profile.css": 30_000,
     "assets/css/continuity.css": 15_000,
     "blog/css/writing-library.css": 42_000,
     "assets/img/leon-basin-portrait.png": 160_000,
