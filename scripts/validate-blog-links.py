@@ -357,7 +357,8 @@ def validate_site_hygiene(repo_root):
         rel = html_file.relative_to(repo_root).as_posix()
         text = html_file.read_text(encoding='utf-8', errors='ignore')
         stripped = text.strip()
-        if len(stripped) < 120 or stripped.startswith('404: Not Found'):
+        is_gsc_verification = bool(re.fullmatch(r'google[0-9a-f]+\.html', html_file.name)) and stripped.startswith('google-site-verification: ')
+        if not is_gsc_verification and (len(stripped) < 120 or stripped.startswith('404: Not Found')):
             issues.append({
                 'file': rel,
                 'link': rel,
