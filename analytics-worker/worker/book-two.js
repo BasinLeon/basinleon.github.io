@@ -12,7 +12,7 @@ export const BOOK_TWO_PAGES = [
   { path: '/blog/posts/sam-ink-note-in-the-other-room.html', kind: 'chapter', code: '05', title: 'The Note in the Other Room' },
   { path: '/blog/posts/the-archivist-letter-004.html', kind: 'chapter', code: '06', title: 'The Archivist: Letter 004' },
   { path: '/blog/posts/sam-ink-starlight-map.html', kind: 'chapter', code: '07', title: 'The Map Made of Starlight' },
-  { path: '/blog/posts/sam-ink-the-deleted-sentence.html', kind: 'preview', code: '08', title: 'The Deleted Sentence (Preview shell, unwritten)' },
+  { path: '/blog/posts/sam-ink-the-deleted-sentence.html', kind: 'chapter', code: '08', title: 'The Deleted Sentence' },
   { path: '/blog/posts/fragment-06.html', kind: 'fragment', code: 'F06', title: 'Fragment 06' },
   { path: '/blog/posts/fragment-07.html', kind: 'fragment', code: 'F07', title: 'Fragment 07' },
   { path: '/blog/posts/fragment-08.html', kind: 'fragment', code: 'F08', title: 'Fragment 08' },
@@ -25,7 +25,9 @@ export const BOOK_TWO_PAGES = [
   { path: '/blog/posts/fragment-15.html', kind: 'fragment', code: 'F15', title: 'Fragment 15' },
   { path: '/blog/posts/fragment-16.html', kind: 'fragment', code: 'F16', title: 'Fragment 16' },
   { path: '/blog/posts/fragment-17.html', kind: 'fragment', code: 'F17', title: 'Fragment 17' },
-  { path: '/blog/posts/fragment-18.html', kind: 'fragment', code: 'F18', title: 'Fragment 18' }
+  { path: '/blog/posts/fragment-18.html', kind: 'fragment', code: 'F18', title: 'Fragment 18' },
+  { path: '/blog/posts/fragment-19.html', kind: 'fragment', code: 'F19', title: 'Fragment 19' },
+  { path: '/blog/posts/fragment-20.html', kind: 'fragment', code: 'F20', title: 'Fragment 20' }
 ];
 
 const catalogJson = JSON.stringify(

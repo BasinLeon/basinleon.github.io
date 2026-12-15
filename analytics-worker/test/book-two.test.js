@@ -40,7 +40,7 @@ test('Book Two funnel SQL tracks hub, map walk-throughs, reel plays, chapters, h
   add.run('2026-11-29 11:00:35', 'Scroll Depth', 's2', 'v2', '/blog/posts/fragment-17.html', '', '', 75);
   add.run('2026-11-29 11:00:40', 'Conversion', 's2', 'v2', '/blog/posts/fragment-17.html', 'Reader interest', 'subscription-outbound', null);
 
-  // Session 3: Map first, then Hub (should NOT count as hub_to_map), then unwritten 08 preview shell (should NOT count as finished chapter)
+  // Session 3: Map first, then Hub (should NOT count as hub_to_map), then live Chapter 08
   add.run('2026-11-29 12:00:00', 'Pageview', 's3', 'v3', BOOK_TWO_MAP, '', '', null);
   add.run('2026-11-29 12:01:00', 'Pageview', 's3', 'v3', BOOK_TWO_HUB, '', '', null);
   add.run('2026-11-29 12:02:00', 'Pageview', 's3', 'v3', '/blog/posts/sam-ink-the-deleted-sentence.html', '', '', null);
@@ -57,9 +57,9 @@ test('Book Two funnel SQL tracks hub, map walk-throughs, reel plays, chapters, h
     map_visits: 2,
     map_engaged: 1,
     hub_to_map: 1,
-    hub_to_chapter: 1,
-    map_to_chapter: 1,
-    chapter_sessions: 1,
+    hub_to_chapter: 2,
+    map_to_chapter: 2,
+    chapter_sessions: 2,
     audio_plays: 1,
     fragment_sessions: 1,
     substack_clicks: 2
@@ -84,6 +84,12 @@ test('Book Two funnel SQL tracks hub, map walk-throughs, reel plays, chapters, h
   assert.equal(f17.deep_scrolls, 1);
   assert.equal(f17.completed, 0);
   assert.equal(f17.substack_clicks, 1);
+
+  const ch08 = pages.find(p => p.path === '/blog/posts/sam-ink-the-deleted-sentence.html');
+  assert.equal(ch08.kind, 'chapter');
+  assert.equal(ch08.visits, 1);
+  assert.ok(pages.some(p => p.code === 'F19' && p.path === '/blog/posts/fragment-19.html'));
+  assert.ok(pages.some(p => p.code === 'F20' && p.path === '/blog/posts/fragment-20.html'));
 
   db.close();
 });

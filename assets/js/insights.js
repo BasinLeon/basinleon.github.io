@@ -151,8 +151,9 @@
   }
 
   function inferAiSource(host) {
-    const value = String(host || "").toLowerCase();
+    const value = String(host || "").toLowerCase().replace(/^www\./, "");
     if (["chatgpt.com", "chat.openai.com"].includes(value)) return "chatgpt";
+    if (value === "muse.ai") return "muse-ai";
     if (value === "claude.ai") return "claude";
     if (value === "perplexity.ai") return "perplexity";
     if (value === "gemini.google.com") return "gemini";
@@ -254,8 +255,9 @@
     });
 
     if (useBeacon && navigator.sendBeacon) {
-      navigator.sendBeacon(endpoint, new Blob([payload], { type: "application/json" }));
-      return;
+      if (navigator.sendBeacon(endpoint, new Blob([payload], { type: "text/plain;charset=UTF-8" }))) {
+        return;
+      }
     }
 
     fetch(endpoint, {

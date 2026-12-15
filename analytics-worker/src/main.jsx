@@ -339,13 +339,94 @@ function AiDiscovery({ rows }) {
   );
 }
 
+const AI_ENGINES = [
+  { value: 'chatgpt', label: 'ChatGPT' },
+  { value: 'claude', label: 'Claude' },
+  { value: 'gemini', label: 'Gemini' },
+  { value: 'grok', label: 'Grok' },
+  { value: 'muse-ai', label: 'Muse.ai' },
+  { value: 'perplexity', label: 'Perplexity' },
+  { value: 'copilot', label: 'Copilot' },
+  { value: 'poe', label: 'Poe' },
+  { value: 'you-com', label: 'You.com' }
+];
+
+const AI_DESTINATIONS = [
+  { value: '/blog/fiction/sam-and-ink/', label: 'Sam & Ink (Book Two)' },
+  { value: '/blog/fiction/', label: 'Fiction Room' },
+  { value: '/blog/', label: 'Writing Library' },
+  { value: '/case-studies/', label: 'Case Studies' },
+  { value: '/plays/untitled/', label: 'Untitled' },
+  { value: '/work-with-me/', label: 'Work with Leon' }
+];
+
 function AiLinkBuilder() {
-  const [engine,setEngine]=useState('chatgpt');
-  const [path,setPath]=useState('/plays/untitled/');
-  const [message,setMessage]=useState('');
-  const url=new URL(path, 'https://basinleon.github.io');
-  url.searchParams.set('utm_source',engine); url.searchParams.set('utm_medium','ai'); url.searchParams.set('utm_campaign','ai-discovery');
-  return <div className="ai-link-builder"><h3>Share a source link</h3><p>Links help attribute reader visits when an app omits its referrer. This does not connect AI accounts or prove that an engine indexed your work.</p><label>Engine<select value={engine} onChange={e=>setEngine(e.target.value)}>{['chatgpt','claude','gemini','grok','muse-ai','perplexity','copilot','poe','you-com'].map(x=><option key={x}>{x}</option>)}</select></label><label>Reading destination<select value={path} onChange={e=>setPath(e.target.value)}><option value="/plays/untitled/">Untitled</option><option value="/blog/">Essays</option><option value="/blog/fiction/">Fiction</option><option value="/work-with-me/">Work with Leon</option></select></label><label>Tracked link<input readOnly value={url.href}/></label><button onClick={async()=>{try{await navigator.clipboard.writeText(url.href);setMessage('Link copied')}catch{setMessage('Select the link above and copy it manually.')}}}>Copy source link</button><p role="status">{message}</p></div>;
+  const [engine, setEngine] = useState('chatgpt');
+  const [path, setPath] = useState('/blog/fiction/sam-and-ink/');
+  const [message, setMessage] = useState('');
+  const url = new URL(path, 'https://basinleon.github.io');
+  url.searchParams.set('utm_source', engine);
+  url.searchParams.set('utm_medium', 'ai');
+  url.searchParams.set('utm_campaign', 'ai-discovery');
+
+  async function copySourceLink() {
+    try {
+      await navigator.clipboard.writeText(url.href);
+      setMessage('Link copied');
+    } catch {
+      setMessage('Select the link above and copy it manually.');
+    }
+  }
+
+  return (
+    <div className="ai-link-builder">
+      <h3>Share a source link</h3>
+      <p>Links help attribute reader visits when an app omits its referrer. This does not connect AI accounts or prove that an engine indexed your work.</p>
+      <label>
+        Engine
+        <select
+          value={engine}
+          onChange={(e) => {
+            setEngine(e.target.value);
+            setMessage('');
+          }}
+        >
+          {AI_ENGINES.map((item) => (
+            <option key={item.value} value={item.value}>{item.label}</option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Reading destination
+        <select
+          value={path}
+          onChange={(e) => {
+            setPath(e.target.value);
+            setMessage('');
+          }}
+        >
+          {AI_DESTINATIONS.map((item) => (
+            <option key={item.value} value={item.value}>{item.label}</option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Tracked link
+        <textarea
+          className="ai-link-output"
+          readOnly
+          rows={2}
+          value={url.href}
+          onFocus={(e) => e.target.select()}
+          onClick={(e) => e.target.select()}
+        />
+      </label>
+      <button type="button" className="studio-primary ai-link-copy" onClick={copySourceLink}>
+        Copy source link
+      </button>
+      <p className="ai-link-status" role="status" aria-live="polite">{message}</p>
+    </div>
+  );
 }
 
 function formatDate(value) {

@@ -1,3 +1,5 @@
+import { DatabaseSync } from "node:sqlite";
+import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import worker, { isAutomatedRequest, normalizeContact, normalizeEvent, rangeSelection } from "../worker/index.js";
@@ -224,4 +226,56 @@ test("dashboard keeps AI referrals, revenue steps and private contacts in their 
   assert.equal(data.working_session.verified_inquiries, 0);
   assert.deepEqual(data.reader_pages, []);
   assert.deepEqual(data.distribution, []);
+});
+
+test("ingests text/plain click beacon payloads cleanly and attributes www/x.ai AI referrals", async () => {
+  const db = new DatabaseSync(":memory:");
+  for (const file of readdirSync(new URL("../migrations/", import.meta.url)).filter((f) => f.endsWith(".sql")).sort()) {
+    db.exec(readFileSync(new URL("../migrations/" + file, import.meta.url), "utf8"));
+  }
+  const env = {
+    ALLOWED_ORIGINS: "https://basinleon.github.io",
+    ADMIN_TOKEN: "owner-token",
+    HASH_SECRET: "fixture-hash-secret",
+    SYSTEM_STATE: { releases: [{ commit: "latest", at: "2026-12-09T00:00:00Z" }], validators: [], sitemap: { missing: [] } },
+    DB: {
+      prepare(sql) {
+        const q = db.prepare(sql);
+        return { q, args: [], bind(...args) { return { q, args, async run() { return q.run(...args); } }; }, async run() { return q.run(...this.args); } };
+      },
+      async batch(statements) {
+        return statements.map(({ q, args }) => ({ results: q.all(...args) }));
+      }
+    }
+  };
+
+  for (const [session, referrer] of [
+    ["s-pplx", "www.perplexity.ai"],
+    ["s-grok", "x.ai"],
+    ["s-muse", "www.muse.ai"]
+  ]) {
+    const res = await worker.fetch(new Request("https://example.com/v1/event", {
+      method: "POST",
+      headers: {
+        origin: "https://basinleon.github.io",
+        "content-type": "text/plain;charset=UTF-8",
+        "user-agent": "Mozilla/5.0 Chrome/140.0 Safari/537.36"
+      },
+      body: JSON.stringify({ ...base, session, visitor: `v-${session}`, referrer })
+    }), env);
+    assert.equal(res.status, 202);
+  }
+
+  db.exec("UPDATE events SET received_at = datetime('now', '-5 minutes')");
+  const dash = await worker.fetch(new Request("https://example.com/v1/dashboard?days=7", {
+    headers: { authorization: "Bearer owner-token" }
+  }), env);
+  assert.equal(dash.status, 200);
+  const data = await dash.json();
+  assert.deepEqual(data.ai_referrals, [
+    { source: "Grok", visits: 1 },
+    { source: "Muse.ai", visits: 1 },
+    { source: "Perplexity", visits: 1 }
+  ]);
+  db.close();
 });

@@ -65,3 +65,24 @@ test('Grok referrer attributes organic AI referral cleanly',async()=>{
  assert.equal(payloads[0].campaign.medium,'ai-referral');
  assert.equal(payloads[0].campaign.campaign,'organic-ai-discovery');
 });
+
+test('click beacons use CORS-safelisted text/plain blobs and normalize www/muse.ai referrers',async()=>{
+ const beaconTypes=[];const fetchBodies=[];const storage=new Map();
+ const store={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)};
+ const listeners={};
+ const href='https://basinandassociates.substack.com/';
+ const link={href,dataset:{track:'Writing: subscribe'},hasAttribute:()=>false,getAttribute:k=>k==='href'?href:null,textContent:'Subscribe on Substack',closest:()=>({tagName:'ASIDE'})};
+ let beaconReturn=true;
+ const context={document:{title:'Fixture',body:{dataset:{lbSection:'fiction'}},cookie:'',referrer:'https://www.muse.ai/reading',hidden:false,querySelector:()=>null,addEventListener:(name,fn)=>listeners[name]=fn,documentElement:{scrollHeight:1000}},location:new URL('https://basinleon.github.io/blog/posts/fragment-19.html'),URL,URLSearchParams,crypto:{randomUUID:()=>'fixture-muse-id'},navigator:{webdriver:false,userAgent:'Fixture browser',doNotTrack:'0',globalPrivacyControl:false,sendBeacon:(u,b)=>{beaconTypes.push(b.type);return beaconReturn;}},localStorage:store,sessionStorage:store,fetch:async(u,o)=>{fetchBodies.push(o.body);return {ok:true}},Date,Blob,window:{innerWidth:1280,innerHeight:900,addEventListener(){},setInterval(){}}};
+ vm.runInNewContext(source,context);
+ const initial=JSON.parse(fetchBodies[0]);
+ assert.equal(initial.referrer,'muse.ai');
+ assert.equal(initial.campaign.source,'muse-ai');
+ listeners.click({target:{closest:s=>s==='a[href]'?link:null}});
+ assert(beaconTypes.length>=2);
+ for(const t of beaconTypes)assert(t.startsWith('text/plain'),'expected text/plain beacon blob, got '+t);
+ beaconReturn=false;
+ const beforeFallback=fetchBodies.length;
+ listeners.click({target:{closest:s=>s==='a[href]'?link:null}});
+ assert(fetchBodies.length>beforeFallback,'expected fetch fallback when sendBeacon returns false');
+});

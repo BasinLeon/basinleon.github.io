@@ -568,15 +568,15 @@ async function dashboardData(request, env) {
     ), labeled AS (
       SELECT session_hash,
         CASE
-          WHEN campaign_source IN ('chatgpt', 'openai') OR referrer IN ('chatgpt.com', 'chat.openai.com') THEN 'ChatGPT'
-          WHEN campaign_source = 'claude' OR referrer = 'claude.ai' THEN 'Claude'
-          WHEN campaign_source = 'perplexity' OR referrer = 'perplexity.ai' THEN 'Perplexity'
+          WHEN campaign_source IN ('chatgpt', 'openai') OR referrer IN ('chatgpt.com', 'www.chatgpt.com', 'chat.openai.com') THEN 'ChatGPT'
+          WHEN campaign_source = 'claude' OR referrer IN ('claude.ai', 'www.claude.ai') THEN 'Claude'
+          WHEN campaign_source = 'perplexity' OR referrer IN ('perplexity.ai', 'www.perplexity.ai') THEN 'Perplexity'
           WHEN campaign_source = 'gemini' OR referrer = 'gemini.google.com' THEN 'Gemini'
-          WHEN campaign_source = 'grok' OR referrer IN ('grok.com', 'www.grok.com') THEN 'Grok'
+          WHEN campaign_source = 'grok' OR referrer IN ('grok.com', 'www.grok.com', 'x.ai', 'www.x.ai') THEN 'Grok'
           WHEN campaign_source IN ('muse', 'muse-ai', 'muse.ai') OR referrer IN ('muse.ai', 'www.muse.ai') THEN 'Muse.ai'
           WHEN campaign_source = 'copilot' OR referrer IN ('copilot.microsoft.com', 'copilot.cloud.microsoft') THEN 'Copilot'
-          WHEN campaign_source = 'poe' OR referrer = 'poe.com' THEN 'Poe'
-          WHEN campaign_source IN ('you', 'you-com') OR referrer = 'you.com' THEN 'You.com'
+          WHEN campaign_source = 'poe' OR referrer IN ('poe.com', 'www.poe.com') THEN 'Poe'
+          WHEN campaign_source IN ('you', 'you-com') OR referrer IN ('you.com', 'www.you.com') THEN 'You.com'
           ELSE ''
         END AS source
       FROM ranked WHERE position = 1

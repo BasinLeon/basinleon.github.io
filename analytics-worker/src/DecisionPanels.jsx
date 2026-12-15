@@ -119,8 +119,8 @@ export function BookTwoFunnel({ report }) {
         {[
           ['all', 'All Book Two'],
           ['hub-map', 'Hub & Map'],
-          ['chapters', 'Chapters (00-07)'],
-          ['fragments', 'Fragments (06-18)']
+          ['chapters', 'Chapters (00-08)'],
+          ['fragments', 'Fragments (06-20)']
         ].map(([key, label]) => (
           <button
             key={key}
@@ -147,12 +147,12 @@ export function BookTwoFunnel({ report }) {
         <small>{summary.hub_to_map || 0} hub → map walk-throughs ({rate(summary.hub_to_map, summary.hub_visits)})</small>
       </div>
       <div className="book-two-card">
-        <span>Chapter Rooms (00-07)</span>
+        <span>Chapter Rooms (00-08)</span>
         <strong>{summary.chapter_sessions || 0}</strong>
         <small>{summary.hub_to_chapter || 0} from hub · {summary.map_to_chapter || 0} from map · {summary.audio_plays || 0} narration plays</small>
       </div>
       <div className="book-two-card">
-        <span>Fragment Hallways (06-18)</span>
+        <span>Fragment Hallways (06-20)</span>
         <strong>{summary.fragment_sessions || 0}</strong>
         <small>{summary.book_two_sessions || 0} total Book Two sessions</small>
       </div>
@@ -194,6 +194,6 @@ export function BookTwoFunnel({ report }) {
         </tbody>
       </table>
     </div>
-    <p>Visits, engaged sessions, and read depths count distinct anonymous sessions per page inside the selected UTC window. Chapter Rooms count finished chapters 00 through 07 only; 08 remains listed separately as an unwritten preview shell. Walk-throughs (Hub → Map, Hub → Chapter, Map → Chapter) require both pageviews in the same session in order. Studio Narration audio plays and Hub Studio Reel plays count once per session from deployment forward. Substack clicks measure outbound intent, not confirmed subscribers.</p>
+    <p>Visits, engaged sessions, and read depths count distinct anonymous sessions per page inside the selected UTC window. Chapter Rooms count live chapters 00 through 08. Walk-throughs (Hub → Map, Hub → Chapter, Map → Chapter) require both pageviews in the same session in order. Studio Narration audio plays and Hub Studio Reel plays count once per session from deployment forward. Substack clicks measure outbound intent, not confirmed subscribers.</p>
   </section>;
 }
