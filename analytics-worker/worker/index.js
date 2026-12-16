@@ -181,7 +181,7 @@ function allowedOrigin(request, env) {
 export function isAutomatedRequest(request) {
   const userAgent = request.headers.get("user-agent") || "";
   const purpose = `${request.headers.get("purpose") || ""} ${request.headers.get("sec-purpose") || ""}`;
-  return /bot|crawler|spider|headless|playwright|puppeteer|lighthouse|pagespeed|googlebot|bingbot|slurp|facebookexternalhit|twitterbot|linkedinbot/i.test(userAgent)
+  return /bot|crawler|spider|headless|playwright|puppeteer|lighthouse|pagespeed|googlebot|bingbot|slurp|facebookexternalhit|twitterbot|linkedinbot|kagifetcher|teclis|curl\/|wget\/|python-|go-http-client|scrapy|axios\/|undici|okhttp|bingpreview|applebot|meta-externalagent/i.test(userAgent)
     || /prefetch|prerender/i.test(purpose);
 }
 

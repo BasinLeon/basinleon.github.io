@@ -49,6 +49,11 @@ test("rejects automated and prefetch requests", () => {
   assert.equal(isAutomatedRequest(new Request("https://example.com", {
     headers: { "user-agent": "Mozilla/5.0 HeadlessChrome Playwright" }
   })), true);
+  for (const ua of ["KagiFetcher/1.0", "curl/8.7.1", "python-requests/2.32.0", "meta-externalagent/1.1"]) {
+    assert.equal(isAutomatedRequest(new Request("https://example.com", {
+      headers: { "user-agent": ua }
+    })), true);
+  }
   assert.equal(isAutomatedRequest(new Request("https://example.com", {
     headers: { purpose: "prefetch" }
   })), true);

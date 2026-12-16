@@ -50,6 +50,7 @@
     audio.preload = 'metadata';
     audio.src = studioSrc;
     audio.playbackRate = speeds[speedIdx];
+    let playRecorded = false;
 
     const trigger = document.createElement('button');
     trigger.type = 'button';
@@ -113,7 +114,23 @@
       paint();
     });
     audio.addEventListener('timeupdate', paint);
-    audio.addEventListener('play', paint);
+    audio.addEventListener('play', () => {
+      paint();
+      if (!playRecorded && typeof window.lbInsightsRecord === 'function') {
+        playRecorded = true;
+        let dest = location.pathname;
+        try {
+          dest = new URL(audio.currentSrc || studioSrc, location.href).pathname;
+        } catch (_) {}
+        window.lbInsightsRecord('Conversion', {
+          category: 'Reader interest',
+          action: 'audio-play',
+          destination: dest,
+          label: 'Studio narration',
+          region: 'audio'
+        });
+      }
+    });
     audio.addEventListener('pause', paint);
     audio.addEventListener('ended', paint);
 

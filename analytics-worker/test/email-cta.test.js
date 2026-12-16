@@ -86,3 +86,26 @@ test('click beacons use CORS-safelisted text/plain blobs and normalize www/muse.
  listeners.click({target:{closest:s=>s==='a[href]'?link:null}});
  assert(fetchBodies.length>beforeFallback,'expected fetch fallback when sendBeacon returns false');
 });
+
+test('studio narration audio player records audio-play once per session and tolerates missing analytics hook',()=>{
+ const audioSrc=readFileSync(new URL('../../assets/js/essay-audio-reader.js',import.meta.url),'utf8');
+ function runAudioFixture(withRecorder){
+  const recorded=[],audioListeners={},docListeners={};
+  const makeEl=()=>({className:'',hidden:false,innerHTML:'',style:{},textContent:'',attributes:{},setAttribute(k,v){this.attributes[k]=v;},querySelector:()=>makeEl(),addEventListener(n,fn){if(n==='click')docListeners.click=fn;}});
+  const article={querySelector:()=>null,prepend(){}};
+  const fakeAudio={preload:'',src:'',playbackRate:1,paused:true,ended:false,currentTime:0,duration:120,currentSrc:'https://basinleon.github.io/assets/audio/fiction/the-typewriter.mp3',addEventListener(n,fn){(audioListeners[n]??=[]).push(fn);},play:async()=>{}};
+  const doc={body:{dataset:{audioSrc:'/assets/audio/fiction/the-typewriter.mp3'},appendChild(){}},documentElement:{dataset:{}},getElementById:()=>article,querySelector:()=>null,createElement:()=>makeEl(),addEventListener(){}};
+  const win={__lbAudioReaderLoaded:false,lbInsightsRecord:withRecorder?(t,d)=>recorded.push({t,d}):undefined};
+  vm.runInNewContext(audioSrc,{document:doc,window:win,localStorage:{getItem:()=>null,setItem(){}},location:new URL('https://basinleon.github.io/blog/posts/sam-ink-the-typewriter.html'),URL,Audio:function(){return fakeAudio;},HTMLElement:function(){}});
+  for(const fn of audioListeners.play||[])fn();
+  for(const fn of audioListeners.play||[])fn();
+  return recorded;
+ }
+ const events=runAudioFixture(true);
+ assert.equal(events.length,1);
+ assert.equal(events[0].t,'Conversion');
+ assert.equal(events[0].d.action,'audio-play');
+ assert.equal(events[0].d.category,'Reader interest');
+ assert.equal(events[0].d.destination,'/assets/audio/fiction/the-typewriter.mp3');
+ assert.deepEqual(runAudioFixture(false),[]);
+});
