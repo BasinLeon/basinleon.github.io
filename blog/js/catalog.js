@@ -24,6 +24,7 @@
             let visibleCount = 12;
 
             const essentialUrls = new Set([
+                'posts/fragment-21.html',
                 'posts/bridge-walk.html',
                 'posts/one-win-is-not-a-system.html',
                 'posts/the-machine-described-me-back-to-myself.html',
@@ -413,7 +414,7 @@
             }
 
             Promise.all([
-                fetch('/data/posts.json?v=20261222').then(response => {
+                fetch('/data/posts.json?v=20261223').then(response => {
                     if (!response.ok) throw new Error(`Archive request failed: ${response.status}`);
                     return response.json();
                 }),
