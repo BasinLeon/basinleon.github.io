@@ -284,3 +284,191 @@ test("ingests text/plain click beacon payloads cleanly and attributes www/x.ai A
   ]);
   db.close();
 });
+
+test("POST /v1/event returns 503 with CORS headers when D1 throws", async () => {
+  const env = {
+    ALLOWED_ORIGINS: "https://basinleon.github.io",
+    HASH_SECRET: "fixture-hash-secret",
+    DB: {
+      prepare() {
+        return {
+          bind() {
+            return {
+              async run() {
+                throw new Error("D1_ERROR: exceeded daily row read limit");
+              }
+            };
+          }
+        };
+      }
+    }
+  };
+  const res = await worker.fetch(new Request("https://example.com/v1/event", {
+    method: "POST",
+    headers: {
+      origin: "https://basinleon.github.io",
+      "content-type": "application/json",
+      "user-agent": "Mozilla/5.0 Chrome/140.0 Safari/537.36"
+    },
+    body: JSON.stringify(base)
+  }), env);
+  assert.equal(res.status, 503);
+  assert.equal(res.headers.get("access-control-allow-origin"), "https://basinleon.github.io");
+  assert.equal(res.headers.get("vary"), "Origin");
+  assert.deepEqual(await res.json(), { error: "storage_unavailable" });
+});
+
+test("POST /v1/event rejects disallowed or missing Origin with 403 and no CORS header", async () => {
+  const env = {
+    ALLOWED_ORIGINS: "https://basinleon.github.io",
+    HASH_SECRET: "fixture-hash-secret",
+    DB: { prepare() { throw new Error("should not query DB"); } }
+  };
+  for (const headers of [
+    { origin: "https://evil.example", "content-type": "application/json" },
+    { "content-type": "application/json" }
+  ]) {
+    const res = await worker.fetch(new Request("https://example.com/v1/event", {
+      method: "POST",
+      headers,
+      body: JSON.stringify(base)
+    }), env);
+    assert.equal(res.status, 403);
+    assert.equal(res.headers.get("access-control-allow-origin"), null);
+  }
+});
+
+test("GET and POST /v1/comments return 503 with CORS headers when D1 throws", async () => {
+  const failingDb = {
+    prepare() {
+      return {
+        bind() {
+          return {
+            async all() { throw new Error("no such table: comments"); },
+            async first() { throw new Error("no such table: comments"); },
+            async run() { throw new Error("no such table: comments"); }
+          };
+        }
+      };
+    }
+  };
+  const env = {
+    ALLOWED_ORIGINS: "https://basinleon.github.io",
+    DB: failingDb
+  };
+  const getRes = await worker.fetch(new Request("https://example.com/v1/comments?page=/", {
+    headers: { origin: "https://basinleon.github.io" }
+  }), env);
+  assert.equal(getRes.status, 503);
+  assert.equal(getRes.headers.get("access-control-allow-origin"), "https://basinleon.github.io");
+  assert.deepEqual(await getRes.json(), { error: "storage_unavailable" });
+
+  const postRes = await worker.fetch(new Request("https://example.com/v1/comments", {
+    method: "POST",
+    headers: {
+      origin: "https://basinleon.github.io",
+      "content-type": "application/json",
+      "user-agent": "Mozilla/5.0 Chrome/140.0 Safari/537.36"
+    },
+    body: JSON.stringify({
+      v: 1,
+      name: "Reader",
+      body: "Valid comment body.",
+      page: "/blog/posts/fragment-08.html",
+      startedAt: Date.now() - 5000
+    })
+  }), env);
+  assert.equal(postRes.status, 503);
+  assert.equal(postRes.headers.get("access-control-allow-origin"), "https://basinleon.github.io");
+  assert.deepEqual(await postRes.json(), { error: "storage_unavailable" });
+});
+
+test("rewritten analytics queries return zeros on empty DB without NULLs", async () => {
+  const { WRITING_LIBRARY_SQL, FRAGMENT_FOLLOW_THROUGH_SQL } = await import("../worker/writing-library.js");
+  const { BOOK_TWO_SUMMARY_SQL } = await import("../worker/book-two.js");
+  const { READER_COHORT_SQL } = await import("../worker/decision-metrics.js");
+  const db = new DatabaseSync(":memory:");
+  for (const file of readdirSync(new URL("../migrations/", import.meta.url)).filter((f) => f.endsWith(".sql")).sort()) {
+    db.exec(readFileSync(new URL("../migrations/" + file, import.meta.url), "utf8"));
+  }
+  const since = "2026-11-05 00:00:00";
+  const until = "2026-12-24 00:00:00";
+  assert.deepEqual({ ...db.prepare(WRITING_LIBRARY_SQL).get(since, until) }, {
+    hub_visits: 0, article_landings: 0, second_reads: 0, library: 0, coffee_shop: 0, garden: 0
+  });
+  assert.deepEqual({ ...db.prepare(BOOK_TWO_SUMMARY_SQL).get(since, until) }, {
+    book_two_sessions: 0, hub_visits: 0, hub_engaged: 0, reel_plays: 0, map_visits: 0,
+    map_engaged: 0, hub_to_map: 0, hub_to_chapter: 0, map_to_chapter: 0,
+    chapter_sessions: 0, audio_plays: 0, fragment_sessions: 0, substack_clicks: 0
+  });
+  assert.deepEqual(db.prepare(READER_COHORT_SQL).all(since, until), []);
+  const fragRows = db.prepare(FRAGMENT_FOLLOW_THROUGH_SQL).all(since, until);
+  assert.ok(fragRows.length > 0);
+  assert.ok(fragRows.every((r) => r.landings === 0 && r.clicks === 0 && r.opens === 0));
+  db.close();
+});
+
+test("unicode event payloads normalize and rewritten queries handle 7,000 rows under 500ms", async () => {
+  const unicode = normalizeEvent({
+    ...base,
+    title: "Café & Résumé 🌍",
+    detail: { label: "Lire la suite · 日本語", destination: "/blog/" }
+  });
+  assert.equal(unicode.title, "Café & Résumé 🌍");
+  assert.equal(unicode.label, "Lire la suite · 日本語");
+
+  const { WRITING_LIBRARY_SQL, FRAGMENT_FOLLOW_THROUGH_SQL } = await import("../worker/writing-library.js");
+  const { BOOK_TWO_SUMMARY_SQL } = await import("../worker/book-two.js");
+  const { READER_COHORT_SQL } = await import("../worker/decision-metrics.js");
+  const db = new DatabaseSync(":memory:");
+  for (const file of readdirSync(new URL("../migrations/", import.meta.url)).filter((f) => f.endsWith(".sql")).sort()) {
+    db.exec(readFileSync(new URL("../migrations/" + file, import.meta.url), "utf8"));
+  }
+  const insert = db.prepare(`
+    INSERT INTO events (received_at, event_type, page, session_hash, visitor_hash, destination, label, region, conversion_action, depth)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  const pages = [
+    "/blog/",
+    "/blog/posts/fragment-16.html",
+    "/blog/posts/fragment-17.html",
+    "/blog/fiction/sam-and-ink/",
+    "/blog/fiction/sam-and-ink/map/",
+    "/fiction/the-vanishing-archive/"
+  ];
+  db.exec("BEGIN");
+  for (let i = 0; i < 7000; i += 1) {
+    const day = String(1 + (i % 20)).padStart(2, "0");
+    const session = i % 2 === 0 ? `s-ret-${i % 1000}` : `s-one-${i}`;
+    const visitor = i % 2 === 0 ? `v-ret-${i % 500}` : `v-one-${i}`;
+    const page = pages[i % pages.length];
+    const type = i % 10 === 0 ? "Internal Click" : i % 7 === 0 ? "Scroll Depth" : i % 5 === 0 ? "Engaged Visit" : "Pageview";
+    insert.run(
+      `2026-12-${day} 12:00:00`,
+      type,
+      page,
+      session,
+      visitor,
+      type === "Internal Click" ? "/blog/posts/fragment-17.html" : "",
+      type === "Internal Click" ? "Writing: read next" : "",
+      i % 3 === 0 ? "library" : i % 3 === 1 ? "coffee-shop" : "garden",
+      "",
+      type === "Scroll Depth" ? (i % 2 === 0 ? 75 : 100) : null
+    );
+  }
+  db.exec("COMMIT");
+
+  const start = performance.now();
+  const wl = db.prepare(WRITING_LIBRARY_SQL).get("2026-12-01 00:00:00", "2026-12-24 00:00:00");
+  const bt = db.prepare(BOOK_TWO_SUMMARY_SQL).get("2026-12-01 00:00:00", "2026-12-24 00:00:00");
+  const rc = db.prepare(READER_COHORT_SQL).all("2026-12-01 00:00:00", "2026-12-24 00:00:00");
+  const ff = db.prepare(FRAGMENT_FOLLOW_THROUGH_SQL).all("2026-12-01 00:00:00", "2026-12-24 00:00:00");
+  const elapsedMs = performance.now() - start;
+
+  assert.ok(wl.hub_visits > 0);
+  assert.ok(bt.book_two_sessions > 0);
+  assert.equal(rc.length, 2);
+  assert.ok(ff.length > 0);
+  assert.ok(elapsedMs < 500, `Expected < 500ms, got ${elapsedMs.toFixed(1)}ms`);
+  db.close();
+});

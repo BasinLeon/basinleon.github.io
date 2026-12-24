@@ -215,43 +215,48 @@ async function ingest(request, env) {
   const event = normalizeEvent(input);
   if (!event) return json({ error: "invalid_event" }, 422, corsHeaders(origin));
 
-  const geography = coarseGeography(request.cf);
-  const [sessionHash, visitorHash] = await Promise.all([
-    digest(env.HASH_SECRET, `session:${event.session}`),
-    digest(env.HASH_SECRET, `visitor:${event.visitor}`)
-  ]);
+  try {
+    const geography = coarseGeography(request.cf);
+    const [sessionHash, visitorHash] = await Promise.all([
+      digest(env.HASH_SECRET, `session:${event.session}`),
+      digest(env.HASH_SECRET, `visitor:${event.visitor}`)
+    ]);
 
-  await env.DB.prepare(`
-    INSERT INTO events (
-      event_type, page, title, site_section, referrer, session_hash, visitor_hash,
-      campaign_source, campaign_medium, campaign_name, viewport, language,
-      destination, label, region, conversion_category, conversion_action, depth, seconds, conversation_id, utm_content, geo_country, geo_region
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).bind(
-    event.type,
-    event.page,
-    event.title,
-    event.siteSection,
-    event.referrer,
-    sessionHash,
-    visitorHash,
-    event.campaignSource,
-    event.campaignMedium,
-    event.campaignName,
-    event.viewport,
-    event.language,
-    event.destination,
-    event.label,
-    event.region,
-    event.conversionCategory,
-    event.conversionAction,
-    event.depth,
-    event.seconds,
-    event.conversationId,
-    event.campaignContent,
-    geography.country,
-    geography.region
-  ).run();
+    await env.DB.prepare(`
+      INSERT INTO events (
+        event_type, page, title, site_section, referrer, session_hash, visitor_hash,
+        campaign_source, campaign_medium, campaign_name, viewport, language,
+        destination, label, region, conversion_category, conversion_action, depth, seconds, conversation_id, utm_content, geo_country, geo_region
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).bind(
+      event.type,
+      event.page,
+      event.title,
+      event.siteSection,
+      event.referrer,
+      sessionHash,
+      visitorHash,
+      event.campaignSource,
+      event.campaignMedium,
+      event.campaignName,
+      event.viewport,
+      event.language,
+      event.destination,
+      event.label,
+      event.region,
+      event.conversionCategory,
+      event.conversionAction,
+      event.depth,
+      event.seconds,
+      event.conversationId,
+      event.campaignContent,
+      geography.country,
+      geography.region
+    ).run();
+  } catch (error) {
+    console.error(JSON.stringify({ route: "/v1/event", error: error instanceof Error ? error.message : String(error) }));
+    return json({ error: "storage_unavailable" }, 503, corsHeaders(origin));
+  }
 
   return json({ accepted: true }, 202, corsHeaders(origin));
 }
@@ -328,27 +333,32 @@ async function ingestComment(request, env) {
   if (comment?.spam) return json({ accepted: true }, 202, corsHeaders(origin));
   if (!comment) return json({ error: "invalid_comment" }, 422, corsHeaders(origin));
 
-  const recent = await env.DB.prepare(`
-    SELECT id FROM comments
-    WHERE page = ? AND body = ? AND created_at >= datetime('now', '-10 minutes')
-    LIMIT 1
-  `).bind(comment.page, comment.body).first();
+  try {
+    const recent = await env.DB.prepare(`
+      SELECT id FROM comments
+      WHERE page = ? AND body = ? AND created_at >= datetime('now', '-10 minutes')
+      LIMIT 1
+    `).bind(comment.page, comment.body).first();
 
-  if (!recent) {
-    await env.DB.prepare(`
-      INSERT INTO comments (
-        page, name, body, conversation_id,
-        campaign_source, campaign_medium, campaign_name
-      ) VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).bind(
-      comment.page,
-      comment.name,
-      comment.body,
-      comment.conversationId,
-      comment.campaignSource,
-      comment.campaignMedium,
-      comment.campaignName
-    ).run();
+    if (!recent) {
+      await env.DB.prepare(`
+        INSERT INTO comments (
+          page, name, body, conversation_id,
+          campaign_source, campaign_medium, campaign_name
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+      `).bind(
+        comment.page,
+        comment.name,
+        comment.body,
+        comment.conversationId,
+        comment.campaignSource,
+        comment.campaignMedium,
+        comment.campaignName
+      ).run();
+    }
+  } catch (error) {
+    console.error(JSON.stringify({ route: "/v1/comments", method: "POST", error: error instanceof Error ? error.message : String(error) }));
+    return json({ error: "storage_unavailable" }, 503, corsHeaders(origin));
   }
 
   return json({ accepted: true }, 202, corsHeaders(origin));
@@ -358,14 +368,19 @@ async function listComments(request, env) {
   const origin = allowedOrigin(request, env);
   const headers = origin ? corsHeaders(origin) : {};
   const page = cleanPath(new URL(request.url).searchParams.get("page") || "/");
-  const result = await env.DB.prepare(`
-    SELECT id, created_at, name, body, reply_body, replied_at
-    FROM comments
-    WHERE page = ? AND status = 'APPROVED'
-    ORDER BY id ASC
-    LIMIT 200
-  `).bind(page).all();
-  return json({ page, comments: result.results || [] }, 200, headers);
+  try {
+    const result = await env.DB.prepare(`
+      SELECT id, created_at, name, body, reply_body, replied_at
+      FROM comments
+      WHERE page = ? AND status = 'APPROVED'
+      ORDER BY id ASC
+      LIMIT 200
+    `).bind(page).all();
+    return json({ page, comments: result.results || [] }, 200, headers);
+  } catch (error) {
+    console.error(JSON.stringify({ route: "/v1/comments", method: "GET", error: error instanceof Error ? error.message : String(error) }));
+    return json({ error: "storage_unavailable" }, 503, headers);
+  }
 }
 
 async function moderationQueue(request, env) {

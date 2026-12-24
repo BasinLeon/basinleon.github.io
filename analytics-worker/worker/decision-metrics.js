@@ -35,17 +35,34 @@ export function equalWindow(since, until, coverage='2026-08-09 00:00:00') {
  const prior=new Date(start.getTime()-(end-start));
  return {current:{since,until},previous:{since:sqlTime(prior),until:since},available:sqlTime(prior)>=coverage};
 }
-export const READER_COHORT_SQL = `WITH bounded AS (
- SELECT * FROM events WHERE received_at>=? AND received_at<?
-), visitors AS (
- SELECT visitor_hash,COUNT(DISTINCT session_hash) AS sessions FROM bounded WHERE event_type='Pageview' GROUP BY visitor_hash
-), page_sessions AS (
- SELECT DISTINCT visitor_hash,session_hash FROM bounded WHERE event_type='Pageview'
-) SELECT CASE WHEN v.sessions>1 THEN 'returning' ELSE 'single' END AS cohort,
- COUNT(DISTINCT p.visitor_hash) AS visitors,COUNT(DISTINCT p.session_hash) AS visits,
- COUNT(DISTINCT CASE WHEN e.event_type='Engaged Visit' THEN p.session_hash END) AS engaged,
- COUNT(DISTINCT CASE WHEN e.event_type='Scroll Depth' AND e.depth>=75 THEN p.session_hash END) AS deep_reads,
- COUNT(DISTINCT CASE WHEN e.event_type='Scroll Depth' AND e.depth>=100 THEN p.session_hash END) AS completed
- FROM page_sessions p JOIN visitors v ON v.visitor_hash=p.visitor_hash
- LEFT JOIN bounded e ON e.visitor_hash=p.visitor_hash AND e.session_hash=p.session_hash
- GROUP BY cohort`;
+export const READER_COHORT_SQL = `WITH session_stats AS (
+  SELECT
+    visitor_hash,
+    session_hash,
+    MAX(event_type = 'Pageview') AS has_pv,
+    MAX(event_type = 'Engaged Visit') AS engaged,
+    MAX(event_type = 'Scroll Depth' AND depth >= 75) AS deep_read,
+    MAX(event_type = 'Scroll Depth' AND depth >= 100) AS completed
+  FROM events
+  WHERE received_at >= ? AND received_at < ?
+  GROUP BY visitor_hash, session_hash
+  HAVING has_pv = 1
+), tagged AS (
+  SELECT
+    visitor_hash,
+    session_hash,
+    engaged,
+    deep_read,
+    completed,
+    COUNT(*) OVER (PARTITION BY visitor_hash) AS visitor_sessions
+  FROM session_stats
+)
+SELECT
+  CASE WHEN visitor_sessions > 1 THEN 'returning' ELSE 'single' END AS cohort,
+  COUNT(DISTINCT visitor_hash) AS visitors,
+  COUNT(*) AS visits,
+  SUM(engaged) AS engaged,
+  SUM(deep_read) AS deep_reads,
+  SUM(completed) AS completed
+FROM tagged
+GROUP BY cohort`;

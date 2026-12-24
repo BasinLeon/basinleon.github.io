@@ -34,63 +34,50 @@ const catalogJson = JSON.stringify(
   BOOK_TWO_PAGES.map((item, position) => ({ ...item, position }))
 ).replaceAll("'", "''");
 
-export const BOOK_TWO_SUMMARY_SQL = `WITH catalog AS (
+export const BOOK_TWO_SUMMARY_SQL = `WITH catalog AS MATERIALIZED (
   SELECT
     json_extract(value, '$.path') AS path,
     json_extract(value, '$.kind') AS kind
   FROM json_each('${catalogJson}')
-), scoped AS (
-  SELECT e.id, e.event_type, e.session_hash, e.page, e.conversion_action, c.kind
-  FROM events e
-  JOIN catalog c ON c.path = e.page
+), scoped AS MATERIALIZED (
+  SELECT e.id, e.event_type, e.session_hash, e.conversion_action, c.kind
+  FROM catalog c
+  JOIN events e ON e.page = c.path
   WHERE e.received_at >= ?1 AND e.received_at < ?2
-), views AS (
-  SELECT id, session_hash, page, kind
+), per_session AS (
+  SELECT
+    session_hash,
+    MAX(event_type = 'Pageview') AS has_view,
+    MIN(CASE WHEN event_type = 'Pageview' AND kind = 'hub' THEN id END) AS first_hub,
+    MAX(CASE WHEN event_type = 'Pageview' AND kind = 'map' THEN id END) AS last_map,
+    MIN(CASE WHEN event_type = 'Pageview' AND kind = 'map' THEN id END) AS first_map,
+    MAX(CASE WHEN event_type = 'Pageview' AND kind = 'chapter' THEN id END) AS last_chapter,
+    MAX(event_type = 'Pageview' AND kind = 'fragment') AS has_fragment,
+    MAX(kind = 'hub' AND event_type = 'Engaged Visit') AS hub_engaged,
+    MAX(kind = 'hub' AND event_type = 'Conversion' AND conversion_action = 'reel-play') AS reel_play,
+    MAX(kind = 'map' AND event_type = 'Engaged Visit') AS map_engaged,
+    MAX(event_type = 'Conversion' AND conversion_action = 'audio-play') AS audio_play,
+    SUM(CASE WHEN event_type = 'Conversion' AND conversion_action = 'subscription-outbound' THEN 1 ELSE 0 END) AS substack_clicks
   FROM scoped
-  WHERE event_type = 'Pageview'
-), hub_first AS (
-  SELECT session_hash, MIN(id) AS first_id
-  FROM views
-  WHERE kind = 'hub'
-  GROUP BY session_hash
-), map_first AS (
-  SELECT session_hash, MIN(id) AS first_id
-  FROM views
-  WHERE kind = 'map'
   GROUP BY session_hash
 )
 SELECT
-  (SELECT COUNT(DISTINCT session_hash) FROM views) AS book_two_sessions,
-  (SELECT COUNT(*) FROM hub_first) AS hub_visits,
-  (SELECT COUNT(DISTINCT session_hash) FROM scoped WHERE kind = 'hub' AND event_type = 'Engaged Visit') AS hub_engaged,
-  (SELECT COUNT(DISTINCT session_hash) FROM scoped WHERE kind = 'hub' AND event_type = 'Conversion' AND conversion_action = 'reel-play') AS reel_plays,
-  (SELECT COUNT(*) FROM map_first) AS map_visits,
-  (SELECT COUNT(DISTINCT session_hash) FROM scoped WHERE kind = 'map' AND event_type = 'Engaged Visit') AS map_engaged,
-  (SELECT COUNT(DISTINCT m.session_hash)
-   FROM map_first m
-   JOIN hub_first h ON h.session_hash = m.session_hash
-   WHERE EXISTS (
-     SELECT 1 FROM views v
-     WHERE v.session_hash = m.session_hash AND v.kind = 'map' AND v.id > h.first_id
-   )) AS hub_to_map,
-  (SELECT COUNT(DISTINCT h.session_hash)
-   FROM hub_first h
-   WHERE EXISTS (
-     SELECT 1 FROM views v
-     WHERE v.session_hash = h.session_hash AND v.kind = 'chapter' AND v.id > h.first_id
-   )) AS hub_to_chapter,
-  (SELECT COUNT(DISTINCT m.session_hash)
-   FROM map_first m
-   WHERE EXISTS (
-     SELECT 1 FROM views v
-     WHERE v.session_hash = m.session_hash AND v.kind = 'chapter' AND v.id > m.first_id
-   )) AS map_to_chapter,
-  (SELECT COUNT(DISTINCT session_hash) FROM views WHERE kind = 'chapter') AS chapter_sessions,
-  (SELECT COUNT(DISTINCT session_hash) FROM scoped WHERE event_type = 'Conversion' AND conversion_action = 'audio-play') AS audio_plays,
-  (SELECT COUNT(DISTINCT session_hash) FROM views WHERE kind = 'fragment') AS fragment_sessions,
-  (SELECT COALESCE(SUM(CASE WHEN event_type = 'Conversion' AND conversion_action = 'subscription-outbound' THEN 1 ELSE 0 END), 0) FROM scoped) AS substack_clicks`;
+  COALESCE(SUM(has_view), 0) AS book_two_sessions,
+  COALESCE(SUM(CASE WHEN first_hub IS NOT NULL THEN 1 ELSE 0 END), 0) AS hub_visits,
+  COALESCE(SUM(hub_engaged), 0) AS hub_engaged,
+  COALESCE(SUM(reel_play), 0) AS reel_plays,
+  COALESCE(SUM(CASE WHEN first_map IS NOT NULL THEN 1 ELSE 0 END), 0) AS map_visits,
+  COALESCE(SUM(map_engaged), 0) AS map_engaged,
+  COALESCE(SUM(CASE WHEN first_hub IS NOT NULL AND last_map > first_hub THEN 1 ELSE 0 END), 0) AS hub_to_map,
+  COALESCE(SUM(CASE WHEN first_hub IS NOT NULL AND last_chapter > first_hub THEN 1 ELSE 0 END), 0) AS hub_to_chapter,
+  COALESCE(SUM(CASE WHEN first_map IS NOT NULL AND last_chapter > first_map THEN 1 ELSE 0 END), 0) AS map_to_chapter,
+  COALESCE(SUM(CASE WHEN last_chapter IS NOT NULL THEN 1 ELSE 0 END), 0) AS chapter_sessions,
+  COALESCE(SUM(audio_play), 0) AS audio_plays,
+  COALESCE(SUM(has_fragment), 0) AS fragment_sessions,
+  COALESCE(SUM(substack_clicks), 0) AS substack_clicks
+FROM per_session`;
 
-export const BOOK_TWO_PAGES_SQL = `WITH catalog AS (
+export const BOOK_TWO_PAGES_SQL = `WITH catalog AS MATERIALIZED (
   SELECT
     CAST(json_extract(value, '$.position') AS INTEGER) AS position,
     json_extract(value, '$.path') AS path,
@@ -98,10 +85,10 @@ export const BOOK_TWO_PAGES_SQL = `WITH catalog AS (
     json_extract(value, '$.code') AS code,
     json_extract(value, '$.title') AS title
   FROM json_each('${catalogJson}')
-), scoped AS (
+), scoped AS MATERIALIZED (
   SELECT e.event_type, e.session_hash, e.page, e.depth, e.conversion_action
-  FROM events e
-  JOIN catalog c ON c.path = e.page
+  FROM catalog c
+  JOIN events e ON e.page = c.path
   WHERE e.received_at >= ?1 AND e.received_at < ?2
 )
 SELECT
