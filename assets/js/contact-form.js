@@ -89,7 +89,7 @@
         form.reset();
         startedAt = Date.now();
         status.classList.add("is-success");
-        status.textContent = "Received in Leon's private inbox. Thank you for writing.";
+        status.textContent = "Saved to Leon's private intake table. Thank you for writing.";
         if (window.lbInsightsRecord) {
           window.lbInsightsRecord("Conversion", {
             category: "Commercial intent",
