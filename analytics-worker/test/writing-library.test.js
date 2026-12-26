@@ -93,3 +93,46 @@ test('current essay and fragment paths separate destinations and exclude pre-cov
  assert.equal(route(essay,fragment).opens,1);assert.equal(route(fragment,essay).coverage_since,'2026-11-18 03:33:11');
  db.close();
 });
+
+test('fragment follow-through accepts Sam & Ink nav labels, Fiction: next story, and normalized ISO dates', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec('CREATE TABLE events(id INTEGER PRIMARY KEY, received_at TEXT, event_type TEXT, session_hash TEXT, page TEXT, destination TEXT, label TEXT)');
+  const add = db.prepare('INSERT INTO events VALUES(NULL, ?, ?, ?, ?, ?, ?)');
+  const f17 = '/blog/posts/fragment-17.html';
+  const f16 = '/blog/posts/fragment-16.html';
+  const f18 = '/blog/posts/fragment-18.html';
+  const essayStart = '/blog/posts/a-second-brain-still-needs-judgment.html';
+  const essayDest = '/blog/posts/the-machine-described-me-back-to-myself.html';
+
+  // Sam & Ink: previous on fragment-17 -> fragment-16
+  add.run('2026-12-21 10:00:01', 'Pageview', 's-prev', f17, '', '');
+  add.run('2026-12-21 10:00:02', 'Internal Click', 's-prev', f17, f16, 'Sam & Ink: previous');
+  add.run('2026-12-21 10:00:03', 'Pageview', 's-prev', f16, '', '');
+  // Sam & Ink: next on fragment-17 -> fragment-18
+  add.run('2026-12-21 11:00:01', 'Pageview', 's-next', f17, '', '');
+  add.run('2026-12-21 11:00:02', 'Internal Click', 's-next', f17, f18, 'Sam & Ink: next');
+  add.run('2026-12-21 11:00:03', 'Pageview', 's-next', f18, '', '');
+  // Unrelated label stays excluded
+  add.run('2026-12-21 12:00:01', 'Pageview', 's-other', f17, '', '');
+  add.run('2026-12-21 12:00:02', 'Internal Click', 's-other', f17, f16, 'Other link');
+  add.run('2026-12-21 12:00:03', 'Pageview', 's-other', f16, '', '');
+  // Same-day event at 00:00:01 matches normalized 2026-11-24 00:00:00 cutoff
+  add.run('2026-11-24 00:00:01', 'Pageview', 's-norm', essayStart, '', '');
+  add.run('2026-11-24 00:00:02', 'Internal Click', 's-norm', essayStart, essayDest, 'Fiction: next story');
+  add.run('2026-11-24 00:00:03', 'Pageview', 's-norm', essayDest, '', '');
+
+  const rows = db.prepare(FRAGMENT_FOLLOW_THROUGH_SQL).all('2026-11-23 00:00:00', '2026-12-22 00:00:00');
+  const prevRow = rows.find(r => r.fragment === f17 && r.destination === f16);
+  const nextRow = rows.find(r => r.fragment === f17 && r.destination === f18);
+  const normRow = rows.find(r => r.fragment === essayStart && r.destination === essayDest);
+  assert.equal(prevRow.clicks, 1);
+  assert.equal(prevRow.opens, 1);
+  assert.equal(nextRow.clicks, 1);
+  assert.equal(nextRow.opens, 1);
+  assert.equal(normRow.coverage_since, '2026-11-24 00:00:00');
+  assert.equal(normRow.landings, 1);
+  assert.equal(normRow.clicks, 1);
+  assert.equal(normRow.opens, 1);
+  assert.ok(readingPaths.every(r => !r.since.includes('T') && !r.since.endsWith('Z')));
+  db.close();
+});

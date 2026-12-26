@@ -189,7 +189,7 @@ test("events and contacts carry utm_content without touching other campaign fiel
 });
 
 test("dashboard keeps AI referrals, revenue steps and private contacts in their own fields", async () => {
-  const resultSets = Array.from({ length: 35 }, () => ({ results: [] }));
+  const resultSets = Array.from({ length: 36 }, () => ({ results: [] }));
   resultSets[0] = { results: [{ unique_visitors: 12, visits: 15, engaged_visits: 7, conversion_actions: 2 }] };
   resultSets[8] = { results: [{ source: "ChatGPT", visits: 2 }] };
   resultSets[9] = { results: [{ site_visits: 15, engaged_visits: 7, offer_visits: 3, commercial_action_visits: 1 }] };
@@ -207,7 +207,7 @@ test("dashboard keeps AI referrals, revenue steps and private contacts in their 
     DB: {
       prepare() { return statement; },
       async batch(statements) {
-        assert.equal(statements.length, 35);
+        assert.equal(statements.length, 36);
         return resultSets;
       }
     }
@@ -468,6 +468,116 @@ test("unicode event payloads normalize and rewritten queries handle 7,000 rows u
   assert.ok(wl.hub_visits > 0);
   assert.ok(bt.book_two_sessions > 0);
   assert.equal(rc.length, 2);
+  assert.ok(ff.length > 0);
+  assert.ok(elapsedMs < 500, `Expected < 500ms, got ${elapsedMs.toFixed(1)}ms`);
+  db.close();
+});
+
+test("dashboard API supports traffic=human filtering and returns empty zeros cleanly", async () => {
+  const { TRAFFIC_QUALITY_SQL } = await import("../worker/decision-metrics.js");
+  const db = new DatabaseSync(":memory:");
+  for (const file of readdirSync(new URL("../migrations/", import.meta.url)).filter((f) => f.endsWith(".sql")).sort()) {
+    db.exec(readFileSync(new URL("../migrations/" + file, import.meta.url), "utf8"));
+  }
+  const emptyQ = db.prepare(TRAFFIC_QUALITY_SQL).get("2026-12-01 00:00:00", "2026-12-26 00:00:00");
+  assert.deepEqual({ ...emptyQ }, {
+    total_sessions: 0, human_sessions: 0, human_visitors: 0, human_engaged: 0,
+    suspected_automated_sessions: 0, suspected_automated_engaged: 0,
+    kagi_zero_scroll_sessions: 0, sg_zero_scroll_sessions: 0
+  });
+
+  const add = db.prepare(`
+    INSERT INTO events (received_at, event_type, page, referrer, session_hash, visitor_hash, geo_country, depth)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  const nowDay = new Date().toISOString().slice(0, 10);
+  add.run(`${nowDay} 01:00:00`, "Pageview", "/blog/posts/fragment-17.html", "kagi.com", "s-bot", "v-bot", "SG", null);
+  add.run(`${nowDay} 01:00:20`, "Engaged Visit", "/blog/posts/fragment-17.html", "kagi.com", "s-bot", "v-bot", "SG", null);
+  add.run(`${nowDay} 02:00:00`, "Pageview", "/blog/posts/fragment-17.html", "t.co", "s-human", "v-human", "US", null);
+  add.run(`${nowDay} 02:00:10`, "Scroll Depth", "/blog/posts/fragment-17.html", "t.co", "s-human", "v-human", "US", 75);
+  add.run(`${nowDay} 02:00:20`, "Engaged Visit", "/blog/posts/fragment-17.html", "t.co", "s-human", "v-human", "US", null);
+
+  const env = {
+    ADMIN_TOKEN: "fixture-owner",
+    SYSTEM_STATE: {
+      validators: [],
+      sitemap: { missing: [] },
+      releases: [{ commit: "latest", at: `${nowDay}T00:00:00Z` }]
+    },
+    DB: {
+      prepare(sql) {
+        const q = db.prepare(sql);
+        return { q, args: [], bind(...args) { return { q, args }; } };
+      },
+      async batch(statements) {
+        return statements.map(({ q, args }) => ({ results: q.all(...args) }));
+      }
+    }
+  };
+
+  const allRes = await worker.fetch(new Request("https://fixture/v1/dashboard?days=30", { headers: { authorization: "Bearer fixture-owner" } }), env);
+  assert.equal(allRes.status, 200);
+  const allData = await allRes.json();
+  assert.equal(allData.traffic_mode, "all");
+  assert.equal(allData.summary.visits, 2);
+  assert.equal(allData.traffic_quality.human_sessions, 1);
+  assert.equal(allData.traffic_quality.suspected_automated_sessions, 1);
+
+  const humanRes = await worker.fetch(new Request("https://fixture/v1/dashboard?days=30&traffic=human", { headers: { authorization: "Bearer fixture-owner" } }), env);
+  assert.equal(humanRes.status, 200);
+  const humanData = await humanRes.json();
+  assert.equal(humanData.traffic_mode, "human");
+  assert.equal(humanData.summary.visits, 1);
+  assert.equal(humanData.summary.engaged_visits, 1);
+  assert.equal(humanData.book_two.summary.fragment_sessions, 1);
+  assert.equal(humanData.traffic_quality.suspected_automated_sessions, 1);
+  db.close();
+});
+
+test("traffic=human dashboard query path handles 7,000 rows under 500ms", async () => {
+  const { WRITING_LIBRARY_SQL, FRAGMENT_FOLLOW_THROUGH_SQL } = await import("../worker/writing-library.js");
+  const { BOOK_TWO_SUMMARY_SQL } = await import("../worker/book-two.js");
+  const { SUSPECTED_AUTOMATED_SESSIONS_SQL, TRAFFIC_QUALITY_SQL } = await import("../worker/decision-metrics.js");
+  const db = new DatabaseSync(":memory:");
+  for (const file of readdirSync(new URL("../migrations/", import.meta.url)).filter((f) => f.endsWith(".sql")).sort()) {
+    db.exec(readFileSync(new URL("../migrations/" + file, import.meta.url), "utf8"));
+  }
+  const insert = db.prepare(`
+    INSERT INTO events (received_at, event_type, page, referrer, session_hash, visitor_hash, geo_country, depth)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  db.exec("BEGIN");
+  for (let i = 0; i < 7000; i += 1) {
+    const day = String(1 + (i % 20)).padStart(2, "0");
+    const isBot = i % 3 === 0;
+    const isScroll = !isBot && i >= 1500 && i % 5 === 0;
+    insert.run(
+      `2026-12-${day} 12:00:00`,
+      isScroll ? "Scroll Depth" : "Pageview",
+      i % 2 === 0 ? "/blog/posts/fragment-17.html" : "/blog/",
+      isBot ? "kagi.com" : "t.co",
+      `s-${i % 1500}`,
+      `v-${i % 1000}`,
+      isBot ? "SG" : "US",
+      isScroll ? 75 : null
+    );
+  }
+  db.exec("COMMIT");
+
+  const since = "2026-12-01 00:00:00";
+  const until = "2026-12-24 00:00:00";
+  const sub = SUSPECTED_AUTOMATED_SESSIONS_SQL.replace("?1", `'${since}'`).replace("?2", `'${until}'`);
+  const src = `(SELECT * FROM events WHERE received_at < '${until}' AND session_hash NOT IN (${sub}))`;
+  const start = performance.now();
+  const tq = db.prepare(TRAFFIC_QUALITY_SQL).get(since, until);
+  const wl = db.prepare(WRITING_LIBRARY_SQL.replace(/\b(FROM|JOIN) events\b/g, `$1 ${src}`)).get(since, until);
+  const bt = db.prepare(BOOK_TWO_SUMMARY_SQL.replace(/\b(FROM|JOIN) events\b/g, `$1 ${src}`)).get(since, until);
+  const ff = db.prepare(FRAGMENT_FOLLOW_THROUGH_SQL.replace(/\b(FROM|JOIN) events\b/g, `$1 ${src}`)).all(since, until);
+  const elapsedMs = performance.now() - start;
+
+  assert.equal(tq.total_sessions, 1500);
+  assert.ok(wl.hub_visits > 0);
+  assert.ok(bt.book_two_sessions > 0);
   assert.ok(ff.length > 0);
   assert.ok(elapsedMs < 500, `Expected < 500ms, got ${elapsedMs.toFixed(1)}ms`);
   db.close();

@@ -109,3 +109,46 @@ test('studio narration audio player records audio-play once per session and tole
  assert.equal(events[0].d.destination,'/assets/audio/fiction/the-typewriter.mp3');
  assert.deepEqual(runAudioFixture(false),[]);
 });
+
+test('Engaged Visit requires real user interaction in addition to 15 active seconds',async()=>{
+ function runEngagementFixture(trigger){
+  let now=1_000_000,tick=null;
+  const sent=[],docListeners={},winListeners={},storage=new Map();
+  const store={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)};
+  const FakeDate=class extends Date{static now(){return now;}};
+  const context={
+   document:{
+    title:'Engagement fixture',
+    body:{dataset:{lbSection:'fiction'}},
+    cookie:'',referrer:'',hidden:false,
+    querySelector:()=>null,
+    addEventListener(n,fn){(docListeners[n]??=[]).push(fn);},
+    removeEventListener(n,fn){docListeners[n]=(docListeners[n]||[]).filter(f=>f!==fn);},
+    documentElement:{scrollHeight:1200}
+   },
+   location:new URL('https://basinleon.github.io/blog/posts/fragment-17.html'),
+   URL,URLSearchParams,
+   crypto:{randomUUID:()=>'fixture-engage-id'},
+   navigator:{webdriver:false,userAgent:'Fixture browser',doNotTrack:'0',globalPrivacyControl:false,sendBeacon:(u,b)=>{sent.push(b);return true;}},
+   localStorage:store,sessionStorage:store,
+   fetch:async(u,o)=>{sent.push(o.body);return {ok:true};},
+   Date:FakeDate,Blob,
+   requestAnimationFrame(){},
+   window:{
+    innerWidth:1280,innerHeight:900,
+    addEventListener(n,fn){(winListeners[n]??=[]).push(fn);},
+    removeEventListener(n,fn){winListeners[n]=(winListeners[n]||[]).filter(f=>f!==fn);},
+    setInterval(fn){tick=fn;}
+   }
+  };
+  vm.runInNewContext(source,context);
+  for(let i=0;i<18;i++){now+=1000;tick();}
+  if(trigger==='scroll')for(const fn of [...(winListeners.scroll||[])])fn();
+  if(trigger==='pointerdown')for(const fn of [...(docListeners.pointerdown||[])])fn();
+  now+=1000;tick();
+  return sent.map(x=>JSON.parse(x)).filter(x=>x.type==='Engaged Visit');
+ }
+ assert.equal(runEngagementFixture('idle').length,0);
+ assert.equal(runEngagementFixture('scroll').length,1);
+ assert.equal(runEngagementFixture('pointerdown').length,1);
+});

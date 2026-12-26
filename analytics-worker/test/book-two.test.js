@@ -45,12 +45,15 @@ test('Book Two funnel SQL tracks hub, map walk-throughs, reel plays, chapters, h
   add.run('2026-11-29 12:01:00', 'Pageview', 's3', 'v3', BOOK_TWO_HUB, '', '', null);
   add.run('2026-11-29 12:02:00', 'Pageview', 's3', 'v3', '/blog/posts/sam-ink-the-deleted-sentence.html', '', '', null);
 
+  // Session 5: Lands directly on Fragment 21
+  add.run('2026-11-29 12:03:00', 'Pageview', 's5', 'v5', '/blog/posts/fragment-21.html', '', '', null);
+
   // Session 4: Non-Book-Two page (should be excluded)
   add.run('2026-11-29 12:05:00', 'Pageview', 's4', 'v4', '/work-with-me/', '', '', null);
 
   const summary = db.prepare(BOOK_TWO_SUMMARY_SQL).get('2026-11-29 00:00:00', '2026-11-30 00:00:00');
   assert.deepEqual({ ...summary }, {
-    book_two_sessions: 3,
+    book_two_sessions: 4,
     hub_visits: 2,
     hub_engaged: 1,
     reel_plays: 1,
@@ -61,7 +64,7 @@ test('Book Two funnel SQL tracks hub, map walk-throughs, reel plays, chapters, h
     map_to_chapter: 2,
     chapter_sessions: 2,
     audio_plays: 1,
-    fragment_sessions: 1,
+    fragment_sessions: 2,
     substack_clicks: 2
   });
 
@@ -90,6 +93,9 @@ test('Book Two funnel SQL tracks hub, map walk-throughs, reel plays, chapters, h
   assert.equal(ch08.visits, 1);
   assert.ok(pages.some(p => p.code === 'F19' && p.path === '/blog/posts/fragment-19.html'));
   assert.ok(pages.some(p => p.code === 'F20' && p.path === '/blog/posts/fragment-20.html'));
+  const f21 = pages.find(p => p.code === 'F21' && p.path === '/blog/posts/fragment-21.html');
+  assert.ok(f21);
+  assert.equal(f21.visits, 1);
 
   db.close();
 });

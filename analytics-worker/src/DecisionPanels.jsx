@@ -120,7 +120,7 @@ export function BookTwoFunnel({ report }) {
           ['all', 'All Book Two'],
           ['hub-map', 'Hub & Map'],
           ['chapters', 'Chapters (00-08)'],
-          ['fragments', 'Fragments (06-20)']
+          ['fragments', 'Fragments (06-21)']
         ].map(([key, label]) => (
           <button
             key={key}
@@ -152,7 +152,7 @@ export function BookTwoFunnel({ report }) {
         <small>{summary.hub_to_chapter || 0} from hub · {summary.map_to_chapter || 0} from map · {summary.audio_plays || 0} narration plays</small>
       </div>
       <div className="book-two-card">
-        <span>Fragment Hallways (06-20)</span>
+        <span>Fragment Hallways (06-21)</span>
         <strong>{summary.fragment_sessions || 0}</strong>
         <small>{summary.book_two_sessions || 0} total Book Two sessions</small>
       </div>

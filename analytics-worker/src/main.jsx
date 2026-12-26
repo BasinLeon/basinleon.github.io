@@ -18,6 +18,17 @@ const EMPTY = {
   contact_submissions: [],
   reading_completion: [],
   returning_visitors: 0,
+  traffic_mode: "all",
+  traffic_quality: {
+    total_sessions: 0,
+    human_sessions: 0,
+    human_visitors: 0,
+    human_engaged: 0,
+    suspected_automated_sessions: 0,
+    suspected_automated_engaged: 0,
+    kagi_zero_scroll_sessions: 0,
+    sg_zero_scroll_sessions: 0
+  },
   retention_days: 400,
   integrity: {
     collection_started: "2026-08-09",
@@ -605,6 +616,7 @@ function Dashboard() {
   const [section,setSection]=useState("Overview");
   const [token, setToken] = useState(() => sessionStorage.getItem("lb:owner-token") || "");
   const [days, setDays] = useState(7);
+  const [trafficMode, setTrafficMode] = useState("all");
   const [releaseCommit,setReleaseCommit] = useState("");
   const [data, setData] = useState(EMPTY);
   const [error, setError] = useState("");
@@ -629,11 +641,11 @@ function Dashboard() {
     if (!popup) window.location.assign("https://basinleon.github.io/?lb_owner=1");
   }
 
-  async function load(nextToken = token, nextDays = days, nextRelease = releaseCommit) {
+  async function load(nextToken = token, nextDays = days, nextRelease = releaseCommit, nextTraffic = trafficMode) {
     setBusy(true);
     setError("");
     try {
-      const response = await fetch(`/v1/dashboard?days=${nextDays}${nextRelease?`&release=${encodeURIComponent(nextRelease)}`:""}`, { headers: { authorization: `Bearer ${nextToken}` } });
+      const response = await fetch(`/v1/dashboard?days=${nextDays}${nextRelease?`&release=${encodeURIComponent(nextRelease)}`:""}${nextTraffic==='human'?"&traffic=human":""}`, { headers: { authorization: `Bearer ${nextToken}` } });
       if (response.status === 401) { sessionStorage.removeItem("lb:owner-token"); setToken(""); throw new Error("That owner token was not accepted."); }
       if (!response.ok) { const failure=await response.json().catch(()=>({})); throw new Error(failure.error || "The dashboard could not load. Try again in a moment."); }
       const payload = await response.json();
@@ -669,24 +681,39 @@ function Dashboard() {
         <section className="intro">
           <div><h1>Site Traffic</h1><p>Owned, privacy-safe measurement for basinleon.github.io</p></div>
           <nav aria-label="Date range">
-            {["release", "clean", 7, 30, 90, 365].map((value) => <button className={days === value ? "active" : ""} key={value} disabled={busy} onClick={() => { setReleaseCommit(""); setDays(value); load(token, value, ""); }}>{value === "release" ? "Since latest release" : value === "clean" ? "All clean data" : value === 365 ? "Up to 1 year" : `${value} days`}</button>)}
+            {["release", "clean", 7, 30, 90, 365].map((value) => <button className={days === value ? "active" : ""} key={value} disabled={busy} onClick={() => { setReleaseCommit(""); setDays(value); load(token, value, "", trafficMode); }}>{value === "release" ? "Since latest release" : value === "clean" ? "All clean data" : value === 365 ? "Up to 1 year" : `${value} days`}</button>)}
           </nav>
+          <div className="book-two-filters" role="group" aria-label="Traffic quality filter">
+            <button type="button" className={trafficMode === "all" ? "active" : ""} aria-pressed={trafficMode === "all"} disabled={busy} onClick={() => { setTrafficMode("all"); load(token, days, releaseCommit, "all"); }}>All traffic</button>
+            <button type="button" className={trafficMode === "human" ? "active" : ""} aria-pressed={trafficMode === "human"} disabled={busy} onClick={() => { setTrafficMode("human"); load(token, days, releaseCommit, "human"); }}>Human only (exclude crawler/proxy)</button>
+          </div>
         </section>
 
         <WritingRelease release={data.writing_release} until={data.range_until} onSelect={() => {
           setReleaseCommit(data.writing_release.commit);
           setDays('release');
-          load(token, 'release', data.writing_release.commit);
+          load(token, 'release', data.writing_release.commit, trafficMode);
         }} />
         <p className="coverage-note">Selected window: {data.selected_release ? `Since ${data.selected_release.name || data.selected_release.commit.slice(0, 8)}` : data.range_mode === 'clean' ? 'All clean measurement' : 'Recorded coverage'} · {data.coverage_since||'…'} → {data.range_until||'…'} UTC. Collection began August 9, 2026; clean measurement began August 14 at 21:22 UTC.</p>
         <section className="metrics" aria-busy={busy}>
           <Metric label="Unique visitors" value={summary.unique_visitors} note="Anonymous visitors with a pageview" />
           <Metric label="Visits" value={summary.visits} note="Sessions with a pageview" />
-          <Metric label="Engaged visits" value={summary.engaged_visits} note="Sessions with 15 active seconds" />
+          <Metric label="Engaged visits" value={summary.engaged_visits} note="15 active seconds with reader interaction" />
           <Metric label="Conversion actions" value={summary.conversion_actions} note="Commercial, operating or reader actions" />
           <Metric label="Returning visitors" value={data.returning_visitors} share={`${returningPercent}% of unique visitors`} note="Visitors with pageviews in 2+ distinct sessions" />
         </section>
-        <details className="metric-definitions"><summary>How these numbers are counted</summary><p>All five cards use the selected UTC window above. Unique visitors use existing anonymous visitor hashes; visits use distinct pageview sessions. Engaged visits record at least 15 active seconds. Conversion actions count accepted Conversion events, not people or verified inquiries. Returning visitors have pageviews in at least two distinct sessions within this window. Existing owner, test, DNT and GPC exclusions apply.</p></details>
+        {data.traffic_quality && <section className="panel" aria-label="Traffic quality separation">
+          <h2>Traffic quality</h2>
+          <p className="coverage-note">Separates zero-scroll, zero-click kagi.com and single-page Singapore sessions without deleting history. Showing <strong>{trafficMode === 'human' ? 'human only' : 'all traffic'}</strong>.</p>
+          <div className="book-two-summary">
+            <div className="book-two-card"><span>Human visits</span><strong>{number(data.traffic_quality.human_sessions || 0)}</strong><small>{number(data.traffic_quality.human_visitors || 0)} unique visitors</small></div>
+            <div className="book-two-card"><span>Human engaged (15s+)</span><strong>{number(data.traffic_quality.human_engaged || 0)}</strong><small>of {number(data.traffic_quality.human_sessions || 0)} human sessions</small></div>
+            <div className="book-two-card"><span>Separated crawler/proxy</span><strong>{number(data.traffic_quality.suspected_automated_sessions || 0)}</strong><small>{number(data.traffic_quality.suspected_automated_engaged || 0)} had idle 15s timer</small></div>
+            <div className="book-two-card"><span>kagi.com zero-scroll</span><strong>{number(data.traffic_quality.kagi_zero_scroll_sessions || 0)}</strong><small>0 scroll, 0 clicks</small></div>
+            <div className="book-two-card"><span>SG 1-page zero-scroll</span><strong>{number(data.traffic_quality.sg_zero_scroll_sessions || 0)}</strong><small>1 pageview, 0 scroll, 0 clicks</small></div>
+          </div>
+        </section>}
+        <details className="metric-definitions"><summary>How these numbers are counted</summary><p>All five cards use the selected UTC window above. Unique visitors use existing anonymous visitor hashes; visits use distinct pageview sessions. Engaged visits require at least 15 active seconds and real reader interaction (scroll, wheel, pointer, key, or touch) going forward. Conversion actions count accepted Conversion events, not people or verified inquiries. Returning visitors have pageviews in at least two distinct sessions within this window. Existing owner, test, DNT and GPC exclusions apply.</p></details>
         <WritingLibraryReport report={data.writing_library} />
         <BookTwoFunnel report={data.book_two} />
         <FragmentFollowThrough report={data.fragment_follow_through} />

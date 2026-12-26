@@ -27,7 +27,8 @@ export const BOOK_TWO_PAGES = [
   { path: '/blog/posts/fragment-17.html', kind: 'fragment', code: 'F17', title: 'Fragment 17' },
   { path: '/blog/posts/fragment-18.html', kind: 'fragment', code: 'F18', title: 'Fragment 18' },
   { path: '/blog/posts/fragment-19.html', kind: 'fragment', code: 'F19', title: 'Fragment 19' },
-  { path: '/blog/posts/fragment-20.html', kind: 'fragment', code: 'F20', title: 'Fragment 20' }
+  { path: '/blog/posts/fragment-20.html', kind: 'fragment', code: 'F20', title: 'Fragment 20' },
+  { path: '/blog/posts/fragment-21.html', kind: 'fragment', code: 'F21', title: 'Fragment 21' }
 ];
 
 const catalogJson = JSON.stringify(

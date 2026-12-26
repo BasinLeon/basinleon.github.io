@@ -95,3 +95,41 @@ test('release refresh uses the deployment workflow rather than the noisy all-wor
  assert(urls.some(url=>url.includes('/actions/workflows/deploy-hybrid-site.yml/runs?status=success')));
  assert(!urls.some(url=>url.includes('/actions/runs?')));
 });
+
+test('TRAFFIC_QUALITY_SQL separates zero-scroll kagi and single-page SG sessions while keeping real readers',async()=>{
+ const {TRAFFIC_QUALITY_SQL,SUSPECTED_AUTOMATED_SESSIONS_SQL}=await import('../worker/decision-metrics.js');
+ const db=database();
+ db.exec('ALTER TABLE events ADD COLUMN referrer TEXT DEFAULT ""');
+ db.exec('ALTER TABLE events ADD COLUMN geo_country TEXT DEFAULT ""');
+ const add=db.prepare('INSERT INTO events VALUES (?,?,?,?,?,?,?,?,?)');
+ // 1. Suspected automated: kagi.com zero-scroll, zero-click, idle 15s
+ add.run('2026-12-20 10:00:00','Pageview','v-kagi-bot','s-kagi-bot','/blog/posts/fragment-17.html','','','kagi.com','SG');
+ add.run('2026-12-20 10:00:16','Engaged Visit','v-kagi-bot','s-kagi-bot','/blog/posts/fragment-17.html','','','','');
+ // 2. Suspected automated: SG single-page zero-scroll zero-click (non-kagi)
+ add.run('2026-12-20 11:00:00','Pageview','v-sg-bot','s-sg-bot','/blog/posts/sam-ink-the-outage.html','','','direct','SG');
+ add.run('2026-12-20 11:00:16','Engaged Visit','v-sg-bot','s-sg-bot','/blog/posts/sam-ink-the-outage.html','','','','');
+ // 3. Real human from kagi.com who scrolls 25%+ (has Scroll Depth row)
+ add.run('2026-12-20 12:00:00','Pageview','v-kagi-human','s-kagi-human','/blog/posts/fragment-17.html','','','kagi.com','US');
+ add.run('2026-12-20 12:00:16','Engaged Visit','v-kagi-human','s-kagi-human','/blog/posts/fragment-17.html','','','','');
+ db.exec('ALTER TABLE events ADD COLUMN depth INTEGER');
+ db.prepare('INSERT INTO events VALUES (?,?,?,?,?,?,?,?,?,?)').run('2026-12-20 12:00:10','Scroll Depth','v-kagi-human','s-kagi-human','/blog/posts/fragment-17.html','','','','',50);
+ // 4. Real human from SG who clicks onward (2 pages)
+ db.prepare('INSERT INTO events VALUES (?,?,?,?,?,?,?,?,?,?)').run('2026-12-20 13:00:00','Pageview','v-sg-human','s-sg-human','/blog/posts/fragment-17.html','','','','SG',null);
+ db.prepare('INSERT INTO events VALUES (?,?,?,?,?,?,?,?,?,?)').run('2026-12-20 13:00:05','Pageview','v-sg-human','s-sg-human','/blog/posts/fragment-16.html','','','','SG',null);
+ // 5. Direct US reader (no scroll, not kagi/SG) stays human
+ db.prepare('INSERT INTO events VALUES (?,?,?,?,?,?,?,?,?,?)').run('2026-12-20 14:00:00','Pageview','v-us','s-us','/','','','','US',null);
+
+ const q=db.prepare(TRAFFIC_QUALITY_SQL).get('2026-12-20 00:00:00','2026-12-21 00:00:00');
+ assert.equal(q.total_sessions,5);
+ assert.equal(q.human_sessions,3);
+ assert.equal(q.human_visitors,3);
+ assert.equal(q.human_engaged,1);
+ assert.equal(q.suspected_automated_sessions,2);
+ assert.equal(q.suspected_automated_engaged,2);
+ assert.equal(q.kagi_zero_scroll_sessions,1);
+ assert.equal(q.sg_zero_scroll_sessions,2);
+
+ const excluded=db.prepare(SUSPECTED_AUTOMATED_SESSIONS_SQL).all('2026-12-20 00:00:00','2026-12-21 00:00:00').map(r=>r.session_hash).sort();
+ assert.deepEqual(excluded,['s-kagi-bot','s-sg-bot']);
+ db.close();
+});

@@ -66,3 +66,63 @@ SELECT
   SUM(completed) AS completed
 FROM tagged
 GROUP BY cohort`;
+
+const INTERACTION_TYPES_SQL = `('Internal Click','Outbound Click','Email Click','Phone Click','Download','Conversion','Form Start','Hiring Funnel Step')`;
+
+// Single-pass classification of suspected crawler/proxy sessions inside [?1, ?2):
+// zero scroll >=25%, zero interaction/conversion events, and either kagi.com entry
+// referrer or single-page Singapore session. Humans who scroll, click, convert,
+// or view 2+ pages stay classified as human.
+export const SUSPECTED_AUTOMATED_SESSIONS_SQL = `SELECT session_hash FROM (
+  SELECT
+    session_hash,
+    SUM(CASE WHEN event_type = 'Pageview' THEN 1 ELSE 0 END) AS pv_count,
+    MAX(CASE WHEN event_type = 'Scroll Depth' AND depth >= 25 THEN 1 ELSE 0 END) AS has_scroll,
+    MAX(CASE WHEN event_type IN ${INTERACTION_TYPES_SQL} THEN 1 ELSE 0 END) AS has_interaction,
+    MAX(CASE WHEN event_type = 'Pageview' AND LOWER(referrer) IN ('kagi.com', 'www.kagi.com') THEN 1 ELSE 0 END) AS has_kagi_ref,
+    MAX(CASE WHEN geo_country = 'SG' THEN 1 ELSE 0 END) AS has_sg_geo
+  FROM events
+  WHERE received_at >= ?1 AND received_at < ?2
+  GROUP BY session_hash
+) WHERE pv_count >= 1 AND has_scroll = 0 AND has_interaction = 0
+  AND (has_kagi_ref = 1 OR (has_sg_geo = 1 AND pv_count = 1))`;
+
+export const TRAFFIC_QUALITY_SQL = `WITH per_session AS MATERIALIZED (
+  SELECT
+    session_hash,
+    visitor_hash,
+    SUM(CASE WHEN event_type = 'Pageview' THEN 1 ELSE 0 END) AS pv_count,
+    MAX(CASE WHEN event_type = 'Engaged Visit' THEN 1 ELSE 0 END) AS engaged,
+    MAX(CASE WHEN event_type = 'Scroll Depth' AND depth >= 25 THEN 1 ELSE 0 END) AS has_scroll,
+    MAX(CASE WHEN event_type IN ${INTERACTION_TYPES_SQL} THEN 1 ELSE 0 END) AS has_interaction,
+    MAX(CASE WHEN event_type = 'Pageview' AND LOWER(referrer) IN ('kagi.com', 'www.kagi.com') THEN 1 ELSE 0 END) AS has_kagi_ref,
+    MAX(CASE WHEN geo_country = 'SG' THEN 1 ELSE 0 END) AS has_sg_geo
+  FROM events
+  WHERE received_at >= ?1 AND received_at < ?2
+  GROUP BY session_hash
+), classified AS (
+  SELECT
+    session_hash,
+    visitor_hash,
+    engaged,
+    CASE
+      WHEN has_scroll = 0 AND has_interaction = 0 AND has_kagi_ref = 1 THEN 1
+      ELSE 0
+    END AS kagi_zero_scroll,
+    CASE
+      WHEN has_scroll = 0 AND has_interaction = 0 AND has_sg_geo = 1 AND pv_count = 1 THEN 1
+      ELSE 0
+    END AS sg_zero_scroll
+  FROM per_session
+  WHERE pv_count >= 1
+)
+SELECT
+  COUNT(*) AS total_sessions,
+  COALESCE(SUM(CASE WHEN kagi_zero_scroll = 0 AND sg_zero_scroll = 0 THEN 1 ELSE 0 END), 0) AS human_sessions,
+  COUNT(DISTINCT CASE WHEN kagi_zero_scroll = 0 AND sg_zero_scroll = 0 THEN visitor_hash END) AS human_visitors,
+  COALESCE(SUM(CASE WHEN kagi_zero_scroll = 0 AND sg_zero_scroll = 0 AND engaged = 1 THEN 1 ELSE 0 END), 0) AS human_engaged,
+  COALESCE(SUM(CASE WHEN kagi_zero_scroll = 1 OR sg_zero_scroll = 1 THEN 1 ELSE 0 END), 0) AS suspected_automated_sessions,
+  COALESCE(SUM(CASE WHEN (kagi_zero_scroll = 1 OR sg_zero_scroll = 1) AND engaged = 1 THEN 1 ELSE 0 END), 0) AS suspected_automated_engaged,
+  COALESCE(SUM(kagi_zero_scroll), 0) AS kagi_zero_scroll_sessions,
+  COALESCE(SUM(sg_zero_scroll), 0) AS sg_zero_scroll_sessions
+FROM classified`;

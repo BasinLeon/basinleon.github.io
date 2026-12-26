@@ -1,6 +1,6 @@
 import { WRITING_LIBRARY_RELEASE, WRITING_LIBRARY_SQL, FRAGMENT_FOLLOW_THROUGH_START, FRAGMENT_FOLLOW_THROUGH_SQL } from './writing-library.js';
 import { BOOK_TWO_SUMMARY_SQL, BOOK_TWO_PAGES_SQL } from './book-two.js';
-import { METRICS_SQL, EMAIL_SQL, READER_COHORT_SQL, equalWindow, releasePeriods, sqlTime, compareMetrics } from './decision-metrics.js';
+import { METRICS_SQL, EMAIL_SQL, READER_COHORT_SQL, SUSPECTED_AUTOMATED_SESSIONS_SQL, TRAFFIC_QUALITY_SQL, equalWindow, releasePeriods, sqlTime, compareMetrics } from './decision-metrics.js';
 import { systemState } from './system-state.js';
 import { SESSION_SQL, CAMPAIGN_SQL, normalizeRevenue } from './career-revenue.js';
 import { DISTRIBUTION_SQL } from './distribution.js';
@@ -500,10 +500,15 @@ async function dashboardData(request, env) {
   const days = range.days;
   const since = range.since;
   const until = sqlTime(new Date());
+  const trafficMode = requested.searchParams.get('traffic') === 'human' ? 'human' : 'all';
   const comparisonWindow = equalWindow(since,until);
   const writingSince = [since, sqlTime(WRITING_LIBRARY_RELEASE.at)].sort().at(-1);
   // All event readers share one captured upper boundary for this response.
-  const prepare = sql => env.DB.prepare(sql.replace(/\b(FROM|JOIN) events\b/g, `$1 (SELECT * FROM events WHERE received_at < '${until}')`));
+  const suspectedSubquery = SUSPECTED_AUTOMATED_SESSIONS_SQL.replace('?1', `'${since}'`).replace('?2', `'${until}'`);
+  const eventsSource = trafficMode === 'human'
+    ? `(SELECT * FROM events WHERE received_at < '${until}' AND session_hash NOT IN (${suspectedSubquery}))`
+    : `(SELECT * FROM events WHERE received_at < '${until}')`;
+  const prepare = sql => env.DB.prepare(sql.replace(/\b(FROM|JOIN) events\b/g, `$1 ${eventsSource}`));
   const statements = [
     prepare(`
       SELECT
@@ -654,11 +659,13 @@ async function dashboardData(request, env) {
   statements.push(prepare(METRICS_SQL).bind(periods?sqlTime(periods.previous.since):since,periods?sqlTime(periods.previous.until):since));
   statements.push(prepare(METRICS_SQL).bind(comparisonWindow.previous.since,comparisonWindow.previous.until));
   statements.push(prepare(READER_COHORT_SQL).bind(since,until));
-  statements.push(env.DB.prepare(WRITING_LIBRARY_SQL).bind(writingSince, until));
+  const prepareReport = trafficMode === 'human' ? prepare : (sql => env.DB.prepare(sql));
+  statements.push(prepareReport(WRITING_LIBRARY_SQL).bind(writingSince, until));
   const fragmentSince = since > FRAGMENT_FOLLOW_THROUGH_START ? since : FRAGMENT_FOLLOW_THROUGH_START;
-  statements.push(env.DB.prepare(FRAGMENT_FOLLOW_THROUGH_SQL).bind(fragmentSince, until));
-  statements.push(env.DB.prepare(BOOK_TWO_SUMMARY_SQL).bind(since, until));
-  statements.push(env.DB.prepare(BOOK_TWO_PAGES_SQL).bind(since, until));
+  statements.push(prepareReport(FRAGMENT_FOLLOW_THROUGH_SQL).bind(fragmentSince, until));
+  statements.push(prepareReport(BOOK_TWO_SUMMARY_SQL).bind(since, until));
+  statements.push(prepareReport(BOOK_TWO_PAGES_SQL).bind(since, until));
+  statements.push(env.DB.prepare(TRAFFIC_QUALITY_SQL).bind(since, until));
   const results = await env.DB.batch(statements);
   const rows = (index) => results[index].results || [];
   return json({
@@ -666,6 +673,8 @@ async function dashboardData(request, env) {
     requested_since: since,
     coverage_since: since > '2026-08-09 00:00:00' ? since : '2026-08-09 00:00:00',
     range_mode: range.mode,
+    traffic_mode: trafficMode,
+    traffic_quality: rows(35)[0] || {},
     generated_at: new Date().toISOString(),
     retention_days: Number(env.RETENTION_DAYS || 400),
     integrity: {

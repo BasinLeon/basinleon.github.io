@@ -70,7 +70,7 @@ export const FRAGMENT_FOLLOW_THROUGH_SQL = `WITH recommendations AS MATERIALIZED
     ) THEN 1 ELSE 0 END) AS opened
   FROM landings l LEFT JOIN events c ON c.session_hash=l.session_hash
     AND c.page=l.fragment AND c.destination=l.destination
-    AND c.event_type='Internal Click' AND c.label='Writing: read next'
+    AND c.event_type='Internal Click' AND c.label IN ('Writing: read next', 'Sam & Ink: next', 'Sam & Ink: previous', 'Fiction: next story')
     AND c.id>l.id AND c.received_at>=?1 AND c.received_at<?2
   GROUP BY l.fragment, l.destination, l.session_hash
 )

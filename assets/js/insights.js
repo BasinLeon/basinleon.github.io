@@ -51,6 +51,7 @@
   let activeSeconds = 0;
   let lastTick = Date.now();
   let engagementSent = false;
+  let hasInteracted = false;
 
   function readOwnerMode() {
     const value = new URLSearchParams(location.search).get("lb_owner");
@@ -330,7 +331,7 @@
     } else if (["writing: reader reply", "writing: reply"].includes(label)) {
       category = "Reader interest";
       action = "reader-reply";
-    } else if (["writing: read next", "sam & ink: next", "sam & ink: previous"].includes(label) || /^next:\s/i.test(label)) {
+    } else if (["writing: read next", "sam & ink: next", "sam & ink: previous", "fiction: next story"].includes(label) || /^next:\s/i.test(label)) {
       category = "Reader interest";
       action = "read-next";
     } else if (click.type === "Download" && /resume/i.test(path)) {
@@ -374,11 +375,28 @@
     const elapsed = Math.min(2, Math.max(0, (now - lastTick) / 1000));
     lastTick = now;
     if (!document.hidden) activeSeconds += elapsed;
-    if (!engagementSent && activeSeconds >= 15) {
+    if (!engagementSent && hasInteracted && activeSeconds >= 15) {
       engagementSent = true;
       record("Engaged Visit", { seconds: 15 });
     }
   }
+
+  function markInteracted() {
+    if (hasInteracted) return;
+    hasInteracted = true;
+    window.removeEventListener("scroll", markInteracted);
+    window.removeEventListener("wheel", markInteracted);
+    document.removeEventListener("pointerdown", markInteracted);
+    document.removeEventListener("keydown", markInteracted);
+    document.removeEventListener("touchstart", markInteracted);
+    updateActiveTime();
+  }
+
+  window.addEventListener("scroll", markInteracted, { passive: true, once: true });
+  window.addEventListener("wheel", markInteracted, { passive: true, once: true });
+  document.addEventListener("pointerdown", markInteracted, { passive: true, once: true });
+  document.addEventListener("keydown", markInteracted, { passive: true, once: true });
+  document.addEventListener("touchstart", markInteracted, { passive: true, once: true });
 
   function trackDepth() {
     const available = document.documentElement.scrollHeight - window.innerHeight;
