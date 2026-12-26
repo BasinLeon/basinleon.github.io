@@ -44,7 +44,12 @@ Full operating model:
 
 ## Tracking Checklist
 
-- Add UTM links when sharing externally (example):
-  - `?utm_source=linkedin&utm_medium=social&utm_campaign=blog_post`
+- Add UTM links matching the Oct 16 distribution pack taxonomy verbatim:
+  - Channels (`utm_source`): `facebook`, `instagram`, `threads`, `linkedin`, `substack`, `email`, `intro`.
+  - Medium (`utm_medium`): `social` (`email` uses `email`, `intro` uses `referral`).
+  - Campaign (`utm_campaign`): one campaign per push with channel suffix, e.g. `organic-dist-02--fb` / `--ig` / `--th` / `--li` / `--ss` / `--em` / `--wi`.
+- AI discovery set:
+  - `utm_source`: `chatgpt`, `claude`, `perplexity`, `gemini`, `grok`, `copilot`.
+  - `utm_medium=ai&utm_campaign=ai-discovery`.
 - Use the first-party site-insights dashboard and tracked UTM links.
 - Review top pages weekly and double down on topics with sustained reads.

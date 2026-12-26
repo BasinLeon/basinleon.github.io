@@ -5,6 +5,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
 import {Library, DraftStudio} from "./Studio.jsx";
+import { OCT16_CHANNELS, OCT16_AI_ENGINES, DEFAULT_CAMPAIGN, buildDistributionLink, buildAiDiscoveryLink } from "./distribution-taxonomy.js";
 
 const EMPTY = {
   summary: { unique_visitors: 0, visits: 0, engaged_visits: 0, conversion_actions: 0 },
@@ -76,14 +77,7 @@ const DEPTHS = [
   { depth: 75, label: "Deep read" },
   { depth: 100, label: "Completed" }
 ];
-const DISTRIBUTION_LINKS = [
-  { label: "LinkedIn", source: "linkedin", medium: "social" },
-  { label: "X", source: "x", medium: "social" },
-  { label: "Facebook", source: "facebook", medium: "social" },
-  { label: "Substack", source: "substack", medium: "newsletter" },
-  { label: "Email signature", source: "email-signature", medium: "signature", campaign: "always-on" },
-  { label: "Introduction", source: "direct-intro", medium: "introduction" }
-];
+const DISTRIBUTION_LINKS = OCT16_CHANNELS;
 const DISTRIBUTION_DESTINATIONS = [
   { label: "Sam & Ink · Book Two Hub", path: "/blog/fiction/sam-and-ink/" },
   { label: "Sam & Ink · Walkable Fragment Map", path: "/blog/fiction/sam-and-ink/map/" },
@@ -98,9 +92,9 @@ const DISTRIBUTION_DESTINATIONS = [
   { label: "Work with Leon", path: "/work-with-me/" }
 ];
 const DISTRIBUTION_EXPERIMENTS = [
-  { label: "LinkedIn · operating proof", path: "/case-studies/", source: "linkedin", medium: "social", campaign: "operator-proof" },
-  { label: "Substack · human writing", path: "/blog/posts/what-does-a-moment-become.html", source: "substack", medium: "newsletter", campaign: "human-writing" },
-  { label: "Warm intro · work with Leon", path: "/work-with-me/", source: "warm-intro", medium: "introduction", campaign: "commercial-intro" }
+  { label: "LinkedIn · operating proof", path: "/case-studies/", source: "linkedin", medium: "social", suffix: "li", campaign: "organic-dist-02" },
+  { label: "Substack · human writing", path: "/blog/posts/what-does-a-moment-become.html", source: "substack", medium: "social", suffix: "ss", campaign: "organic-dist-02" },
+  { label: "Warm intro · work with Leon", path: "/work-with-me/", source: "intro", medium: "referral", suffix: "wi", campaign: "organic-dist-02" }
 ];
 
 function number(value) {
@@ -119,9 +113,9 @@ function Metric({ label, value, note, share }) {
 }
 
 function DistributionCoach({ data }) {
-  const [channel, setChannel] = useState('linkedin-dm');
+  const [channel, setChannel] = useState('linkedin');
   const [dest, setDest] = useState('/case-studies/');
-  const [campaign, setCampaign] = useState('2026-12-ops-pivot');
+  const [campaign, setCampaign] = useState(DEFAULT_CAMPAIGN);
   const [status, setStatus] = useState('');
   const sources = data?.sources || [];
   const totalVisits = Number(data?.summary?.visits || 0);
@@ -129,15 +123,8 @@ function DistributionCoach({ data }) {
   const funnel = data?.hiring_funnel || [];
   const caseStudyVisits = Number(funnel.find(r => r.step === 'case-study')?.actions || 0);
   const emailSessions = Number(funnel.find(r => r.step === 'email')?.actions || 0);
-  const channelMap = {
-    'linkedin-dm': { source: 'linkedin', medium: 'dm' },
-    'linkedin-post': { source: 'linkedin', medium: 'social' },
-    'recruiter-email': { source: 'email', medium: 'outreach' },
-    'substack': { source: 'substack', medium: 'newsletter' },
-    'x': { source: 'x', medium: 'social' },
-  };
-  const chosen = channelMap[channel] || channelMap['linkedin-dm'];
-  const built = trackedLink({ source: chosen.source, medium: chosen.medium, campaign: campaign.trim() || '2026-12-ops-pivot' }, dest);
+  const chosen = OCT16_CHANNELS.find(item => item.key === channel) || OCT16_CHANNELS.find(item => item.key === 'linkedin');
+  const built = buildDistributionLink(chosen, dest, campaign);
   const tips = [];
   if (totalVisits > 0 && liVisits / totalVisits < 0.05) {
     tips.push(`LinkedIn is ${liVisits} of ${totalVisits} visits (<5%). Send 5 warm 1st-degree DMs with a tracked /case-studies/ link to shift traffic from search noise to real operators.`);
@@ -156,9 +143,9 @@ function DistributionCoach({ data }) {
     <p>Turn passive traffic into tracked hiring-manager and reader conversations. Copy a tagged link below before sending any DM or post.</p>
     <ul>{tips.map((tip, i) => <li key={i}>{tip}</li>)}</ul>
     <div className="ai-link-builder">
-      <label>Channel<select value={channel} onChange={e => { setChannel(e.target.value); setStatus(''); }}><option value="linkedin-dm">LinkedIn 1st-Degree DM</option><option value="linkedin-post">LinkedIn Post / Comment</option><option value="recruiter-email">Recruiter Email</option><option value="substack">Substack Dispatch</option><option value="x">X / Twitter</option></select></label>
+      <label>Channel<select value={channel} onChange={e => { setChannel(e.target.value); setStatus(''); }}>{OCT16_CHANNELS.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}</select></label>
       <label>Destination<select value={dest} onChange={e => { setDest(e.target.value); setStatus(''); }}><option value="/case-studies/">Case Studies (Operating Proof)</option><option value="/blog/fiction/sam-and-ink/">Sam &amp; Ink (Book Two)</option><option value="/blog/">Writing Library</option><option value="/flow-nexus/">Flow::Nexus</option><option value="/gtm-systems/">GTM Systems</option><option value="/resume.html">Résumé</option></select></label>
-      <label>Campaign tag<input value={campaign} onChange={e => { setCampaign(e.target.value); setStatus(''); }} placeholder="2026-12-ops-pivot" /></label>
+      <label>Campaign tag<input value={campaign} onChange={e => { setCampaign(e.target.value); setStatus(''); }} placeholder={DEFAULT_CAMPAIGN} /></label>
       <label>Tracked outreach link<textarea className="ai-link-output" readOnly rows={2} value={built} onFocus={e => e.target.select()} onClick={e => e.target.select()} /></label>
       <button type="button" className="studio-primary ai-link-copy" onClick={async () => { const ok = await copyText(built); setStatus(ok ? 'Tracked link copied' : 'Select and copy the link above'); }}>Copy outreach link</button>
       <p className="ai-link-status" role="status" aria-live="polite">{status}</p>
@@ -221,11 +208,12 @@ async function copyText(value) {
 function QuickActions({ ownerExcluded, onExcludeOwner }) {
   const [copied, setCopied] = useState("");
   const [destination, setDestination] = useState("/");
-  const [campaign, setCampaign] = useState("reading-test-01");
-  const [variation, setVariation] = useState("a");
+  const [campaign, setCampaign] = useState(DEFAULT_CAMPAIGN);
+  const [variation, setVariation] = useState("");
 
   async function copy(item, path = destination) {
-    await copyText(trackedLink({ ...item, campaign: `${campaign.trim() || 'reading-test-01'}--${variation.trim() || 'a'}` }, path));
+    const base = item.campaign || campaign;
+    await copyText(buildDistributionLink(item, path, base, variation));
     setCopied(item.label);
     window.setTimeout(() => setCopied(""), 1800);
   }
@@ -240,8 +228,8 @@ function QuickActions({ ownerExcluded, onExcludeOwner }) {
         <div><h2>Tracked links</h2><p>Choose a destination, then copy the right channel link.</p></div>
         <div className="distribution-controls">
           <label>Campaign <input maxLength={80} value={campaign} onChange={event => setCampaign(event.target.value)} /></label>
-          <label>Post variation <input maxLength={30} value={variation} onChange={event => setVariation(event.target.value)} /></label>
-          <small>Variation is saved as a campaign suffix, for example reading-test-01--a. Use non-personal labels only.</small>
+          <label>Post variation (optional) <input maxLength={30} value={variation} onChange={event => setVariation(event.target.value)} /></label>
+          <small>Channel suffix is added automatically (for example organic-dist-02--li). Use non-personal labels only.</small>
           <select aria-label="Tracked link destination" value={destination} onChange={(event) => setDestination(event.target.value)}>
             {DISTRIBUTION_DESTINATIONS.map((item) => <option value={item.path} key={item.path}>{item.label}</option>)}
           </select>
@@ -351,17 +339,7 @@ function AiDiscovery({ rows }) {
   );
 }
 
-const AI_ENGINES = [
-  { value: 'chatgpt', label: 'ChatGPT' },
-  { value: 'claude', label: 'Claude' },
-  { value: 'gemini', label: 'Gemini' },
-  { value: 'grok', label: 'Grok' },
-  { value: 'muse-ai', label: 'Muse.ai' },
-  { value: 'perplexity', label: 'Perplexity' },
-  { value: 'copilot', label: 'Copilot' },
-  { value: 'poe', label: 'Poe' },
-  { value: 'you-com', label: 'You.com' }
-];
+const AI_ENGINES = OCT16_AI_ENGINES;
 
 const AI_DESTINATIONS = [
   { value: '/blog/fiction/sam-and-ink/', label: 'Sam & Ink (Book Two)' },
@@ -376,10 +354,7 @@ function AiLinkBuilder() {
   const [engine, setEngine] = useState('chatgpt');
   const [path, setPath] = useState('/blog/fiction/sam-and-ink/');
   const [message, setMessage] = useState('');
-  const url = new URL(path, 'https://basinleon.github.io');
-  url.searchParams.set('utm_source', engine);
-  url.searchParams.set('utm_medium', 'ai');
-  url.searchParams.set('utm_campaign', 'ai-discovery');
+  const url = new URL(buildAiDiscoveryLink(engine, path));
 
   async function copySourceLink() {
     try {

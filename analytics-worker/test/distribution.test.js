@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { DISTRIBUTION_SQL } from '../worker/distribution.js';
+import { OCT16_CHANNELS, OCT16_AI_ENGINES, DEFAULT_CAMPAIGN, buildDistributionLink, buildAiDiscoveryLink } from '../src/distribution-taxonomy.js';
 
 test('distribution preserves entry attribution and deduplicates session outcomes', () => {
   const db = new DatabaseSync(':memory:');
@@ -27,4 +28,43 @@ test('distribution preserves entry attribution and deduplicates session outcomes
   assert.equal(rows[0].subscription_clicks,1);
   assert.equal(db.prepare(DISTRIBUTION_SQL).all('2026-09-15 00:00:00').length,0);
   db.close();
+});
+
+test('Oct 16 distribution taxonomy builds exact UTM tags without double-suffixing', () => {
+  const expected = [
+    ['facebook', 'social', 'organic-dist-02--fb'],
+    ['instagram', 'social', 'organic-dist-02--ig'],
+    ['threads', 'social', 'organic-dist-02--th'],
+    ['linkedin', 'social', 'organic-dist-02--li'],
+    ['substack', 'social', 'organic-dist-02--ss'],
+    ['email', 'email', 'organic-dist-02--em'],
+    ['intro', 'referral', 'organic-dist-02--wi']
+  ];
+  assert.equal(DEFAULT_CAMPAIGN, 'organic-dist-02');
+  assert.equal(OCT16_CHANNELS.length, expected.length);
+  expected.forEach(([source, medium, campaign], i) => {
+    const url = new URL(buildDistributionLink(OCT16_CHANNELS[i], '/blog/posts/fragment-17.html'));
+    assert.equal(url.searchParams.get('utm_source'), source);
+    assert.equal(url.searchParams.get('utm_medium'), medium);
+    assert.equal(url.searchParams.get('utm_campaign'), campaign);
+  });
+
+  // Passing an already-suffixed campaign base does not double-append.
+  const fb = OCT16_CHANNELS[0];
+  const deduped = new URL(buildDistributionLink(fb, '/', 'organic-dist-02--fb'));
+  assert.equal(deduped.searchParams.get('utm_campaign'), 'organic-dist-02--fb');
+
+  // Optional variation appends cleanly after the channel suffix.
+  const withVar = new URL(buildDistributionLink(OCT16_CHANNELS[3], '/case-studies/', 'organic-dist-02', 'a'));
+  assert.equal(withVar.searchParams.get('utm_campaign'), 'organic-dist-02--li-a');
+
+  // All 6 core AI discovery sources emit utm_medium=ai and utm_campaign=ai-discovery.
+  const coreAi = ['chatgpt', 'claude', 'perplexity', 'gemini', 'grok', 'copilot'];
+  for (const engine of coreAi) {
+    assert.ok(OCT16_AI_ENGINES.some(item => item.value === engine));
+    const aiUrl = new URL(buildAiDiscoveryLink(engine, '/blog/fiction/sam-and-ink/'));
+    assert.equal(aiUrl.searchParams.get('utm_source'), engine);
+    assert.equal(aiUrl.searchParams.get('utm_medium'), 'ai');
+    assert.equal(aiUrl.searchParams.get('utm_campaign'), 'ai-discovery');
+  }
 });
