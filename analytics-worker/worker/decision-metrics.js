@@ -12,9 +12,18 @@ export const METRICS_SQL = `WITH bounded AS (
  COUNT(DISTINCT CASE WHEN page='/working-session/' AND conversion_action='contact-form-start' THEN session_hash END) AS form_starts,
  COUNT(DISTINCT CASE WHEN ${EMAIL_PREDICATE} THEN session_hash END) AS email_actions
  FROM bounded`;
-export const EMAIL_SQL = `SELECT page,destination,COUNT(*) AS clicks,COUNT(DISTINCT session_hash) AS sessions
- FROM events WHERE received_at>=? AND received_at<? AND ${EMAIL_PREDICATE}
- GROUP BY page,destination ORDER BY page,destination`;
+export const EMAIL_SQL = `SELECT
+ page,
+ CASE WHEN event_type='Conversion' AND conversion_action='copy-email' THEN 'copy-email' ELSE destination END AS destination,
+ COUNT(*) AS clicks,
+ COUNT(DISTINCT session_hash) AS sessions
+ FROM events
+ WHERE received_at>=? AND received_at<?
+   AND page IN ('/','/gtm-systems/','/resume.html','/case-studies/')
+   AND ((event_type='Email Click' AND destination IN ('email','gmail'))
+        OR (event_type='Conversion' AND conversion_action='copy-email'))
+ GROUP BY page, CASE WHEN event_type='Conversion' AND conversion_action='copy-email' THEN 'copy-email' ELSE destination END
+ ORDER BY page, destination`;
 export function releasePeriods(releases, now = new Date()) {
  const sorted = [...releases].sort((a,b)=>b.at.localeCompare(a.at));
  const latest=sorted[0], previous=sorted[1];

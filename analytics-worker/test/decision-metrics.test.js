@@ -89,6 +89,21 @@ test('GTM Systems email routes enter the hiring total once per session and remai
  const rows=db.prepare(EMAIL_SQL).all('2026-10-16','2026-10-17');assert.equal(rows.length,2);assert(rows.every(r=>r.page==='/gtm-systems/'));assert.equal(db.prepare(METRICS_SQL).get('2026-10-16','2026-10-17').email_actions,1);db.close();
 });
 
+test('EMAIL_SQL includes per-page copy-email rows alongside gmail and mailto without mixing unrelated pages',()=>{
+ const db=database();const add=db.prepare('INSERT INTO events VALUES (?,?,?,?,?,?,?)');
+ add.run('2026-12-28 08:00:00','Email Click','v1','s1','/','','gmail');
+ add.run('2026-12-28 08:01:00','Email Click','v1','s1','/','','email');
+ add.run('2026-12-28 08:02:00','Conversion','v1','s1','/','copy-email','email');
+ add.run('2026-12-28 08:03:00','Conversion','v2','s2','/case-studies/','copy-email','email');
+ add.run('2026-12-28 08:04:00','Conversion','v3','s3','/blog/','copy-email','email');
+ const rows=db.prepare(EMAIL_SQL).all('2026-12-28','2026-12-29');
+ assert.equal(rows.length,4);
+ assert.deepEqual({...rows.find(r=>r.page==='/'&&r.destination==='copy-email')},{page:'/',destination:'copy-email',clicks:1,sessions:1});
+ assert.deepEqual({...rows.find(r=>r.page==='/case-studies/'&&r.destination==='copy-email')},{page:'/case-studies/',destination:'copy-email',clicks:1,sessions:1});
+ assert.ok(!rows.some(r=>r.page==='/blog/'));
+ db.close();
+});
+
 test('release refresh uses the deployment workflow rather than the noisy all-workflow feed',async()=>{
  const {systemState}=await import('../worker/system-state.js');const urls=[];
  await systemState(async url=>{urls.push(url);if(url.includes('raw.githubusercontent'))return new Response('{}');return new Response(JSON.stringify(url.includes('/actions/')?{workflow_runs:[]}:{}));});
