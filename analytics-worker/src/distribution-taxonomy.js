@@ -11,7 +11,8 @@ export const OCT16_CHANNELS = [
   { key: "linkedin", label: "LinkedIn", source: "linkedin", medium: "social", suffix: "li" },
   { key: "substack", label: "Substack", source: "substack", medium: "social", suffix: "ss" },
   { key: "email", label: "Email", source: "email", medium: "email", suffix: "em" },
-  { key: "intro", label: "Warm intro", source: "intro", medium: "referral", suffix: "wi" }
+  { key: "intro", label: "Warm intro", source: "intro", medium: "referral", suffix: "wi" },
+  { key: "x", label: "X", source: "x", medium: "social", suffix: "x" }
 ];
 
 // Six Oct 16 AI discovery sources first, followed by supported extras.
@@ -27,7 +28,7 @@ export const OCT16_AI_ENGINES = [
   { value: "you-com", label: "You.com" }
 ];
 
-const SUFFIX_PATTERN = /--(fb|ig|th|li|ss|em|wi)(?:-[a-z0-9-]+)?$/i;
+const SUFFIX_PATTERN = /--(fb|ig|th|li|ss|em|wi|x)(?:-[a-z0-9-]+)?$/i;
 
 export function buildDistributionLink(channel, destination = "/", campaignBase = DEFAULT_CAMPAIGN, variation = "") {
   const rawBase = String(campaignBase || "").trim() || DEFAULT_CAMPAIGN;

@@ -7,7 +7,7 @@
  *
  * Variants:
  *   session:   "Working on this problem? Bring me the motion." → /working-session/
- *   nexus:     "Want the operating model? Inspect Flow::Nexus." → /basin-nexus/
+ *   nexus:     "Want the operating model? Inspect Flow::Nexus." → /flow-nexus/
  *   subscribe: "Want the next piece? Subscribe." → Substack (UTM-tagged)
  */
 (function () {
@@ -27,7 +27,7 @@
       title: "Want the operating model? Inspect Flow::Nexus.",
       text: "The experiments, models, and methods behind the work: how signals become systems, and systems become proof.",
       cta: "Inspect Flow::Nexus",
-      href: "/basin-nexus/",
+      href: "/flow-nexus/",
       track: "Contextual close: nexus"
     },
     subscribe: {
@@ -35,7 +35,7 @@
       title: "Want the next piece? Subscribe.",
       text: "Anchor essays every other Tuesday. Notes in between. 5,000+ operators, builders, and writers reading along.",
       cta: "Subscribe on Substack",
-      href: "https://substack.com/@leonbasin?utm_source=site&utm_medium=contextual-close&utm_campaign=evergreen",
+      href: "https://basinandassociates.substack.com/subscribe?utm_source=site&utm_medium=contextual-close&utm_campaign=evergreen",
       track: "Contextual close: subscribe",
       external: true
     }

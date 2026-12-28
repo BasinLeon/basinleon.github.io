@@ -582,3 +582,15 @@ test("traffic=human dashboard query path handles 7,000 rows under 500ms", async 
   assert.ok(elapsedMs < 500, `Expected < 500ms, got ${elapsedMs.toFixed(1)}ms`);
   db.close();
 });
+
+test("blog/reader.js emits only event types accepted by worker EVENT_TYPES", () => {
+  const readerSrc = readFileSync(new URL("../../blog/reader.js", import.meta.url), "utf8");
+  const matches = [...readerSrc.matchAll(/lbInsightsRecord\(\s*["']([^"']+)["']/g)].map((m) => m[1]);
+  assert.ok(matches.length > 0, "expected reader.js to contain lbInsightsRecord calls");
+  assert.ok(!readerSrc.includes("Fiction Bridge Impression"));
+  assert.ok(!readerSrc.includes("Reader Signal"));
+  for (const type of matches) {
+    const ev = normalizeEvent({ ...base, type });
+    assert.ok(ev, `worker rejected reader.js event type: ${type}`);
+  }
+});

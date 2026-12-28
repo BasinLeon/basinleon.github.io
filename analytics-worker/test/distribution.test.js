@@ -38,7 +38,8 @@ test('Oct 16 distribution taxonomy builds exact UTM tags without double-suffixin
     ['linkedin', 'social', 'organic-dist-02--li'],
     ['substack', 'social', 'organic-dist-02--ss'],
     ['email', 'email', 'organic-dist-02--em'],
-    ['intro', 'referral', 'organic-dist-02--wi']
+    ['intro', 'referral', 'organic-dist-02--wi'],
+    ['x', 'social', 'organic-dist-02--x']
   ];
   assert.equal(DEFAULT_CAMPAIGN, 'organic-dist-02');
   assert.equal(OCT16_CHANNELS.length, expected.length);
@@ -53,6 +54,9 @@ test('Oct 16 distribution taxonomy builds exact UTM tags without double-suffixin
   const fb = OCT16_CHANNELS[0];
   const deduped = new URL(buildDistributionLink(fb, '/', 'organic-dist-02--fb'));
   assert.equal(deduped.searchParams.get('utm_campaign'), 'organic-dist-02--fb');
+  const xCh = OCT16_CHANNELS[7];
+  const dedupedX = new URL(buildDistributionLink(xCh, '/', 'organic-dist-02--x'));
+  assert.equal(dedupedX.searchParams.get('utm_campaign'), 'organic-dist-02--x');
 
   // Optional variation appends cleanly after the channel suffix.
   const withVar = new URL(buildDistributionLink(OCT16_CHANNELS[3], '/case-studies/', 'organic-dist-02', 'a'));

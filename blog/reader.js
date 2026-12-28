@@ -361,26 +361,6 @@
         if (mountTarget.matches("article, main")) mountTarget.appendChild(bridge);
         else mountTarget.parentNode.insertBefore(bridge, mountTarget);
 
-        // Track genuine bridge impressions (reader scrolled to it) & clicks into first-party insights
-        if ("IntersectionObserver" in window) {
-          var seenBridge = false;
-          var io = new IntersectionObserver(function (entries) {
-            if (seenBridge) return;
-            if (entries.some(function (e) { return e.isIntersecting; })) {
-              seenBridge = true;
-              io.disconnect();
-              if (window.lbInsightsRecord) {
-                window.lbInsightsRecord("Fiction Bridge Impression", {
-                  lane: route.lane,
-                  targetStory: route.title,
-                  fromPost: currentUrl
-                });
-              }
-            }
-          }, { threshold: 0.35 });
-          io.observe(bridge);
-        }
-
         bridge.addEventListener("click", function (ev) {
           var a = ev.target.closest("a[href]");
           if (!a || !window.lbInsightsRecord) return;
@@ -395,30 +375,22 @@
       }
     }
 
-    // Silent Reader-Signal Learning: passage copies + audio plays (helps learn what resonates without surveys)
+    // Passage copies emit a valid Conversion event (audio plays are tracked by insights.js and essay-audio-reader.js).
     var lastCopySignal = 0;
     document.addEventListener("copy", function () {
       var sel = (window.getSelection ? String(window.getSelection()) : "").trim();
       if (sel.length < 25 || Date.now() - lastCopySignal < 4000) return;
       lastCopySignal = Date.now();
       if (window.lbInsightsRecord) {
-        window.lbInsightsRecord("Reader Signal", {
+        window.lbInsightsRecord("Conversion", {
+          category: "Reader interest",
           action: "quote-copied",
-          chars: sel.length,
-          post: currentUrl,
-          title: title
+          destination: currentUrl,
+          label: title,
+          region: "article"
         });
       }
     });
-    document.addEventListener("play", function (ev) {
-      if (ev.target && ev.target.tagName === "AUDIO" && window.lbInsightsRecord) {
-        window.lbInsightsRecord("Reader Signal", {
-          action: "studio-audio-play",
-          post: currentUrl,
-          title: title
-        });
-      }
-    }, true);
 
     if (!window.__lbAudioReaderLoaded && !document.querySelector('script[src*="essay-audio-reader.js"]')) {
       if (!document.querySelector('link[href*="essay-audio-reader.css"]')) {
