@@ -173,7 +173,7 @@ def records(c):
     page(c, 4)
     y = heading(c, "Two operating records", H - 104, 40)
     records_data = [
-        ("Fudo Security", "U.S. market entry and GTM systems", [("$424K", "annual operating savings"), ("160%", "U.S. pipeline growth"), ("90 to 5", "day SDR ramp")]),
+        ("Fudo Security", "U.S. market entry and GTM systems", [("160%", "U.S. pipeline growth"), ("90 to 5", "day SDR ramp")]),
         ("Sense", "Global business development", [("$10M+", "pipeline built"), ("125%", "response-rate lift"), ("12%", "churn reduction")]),
     ]
     for company, role, metrics in records_data:
