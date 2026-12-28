@@ -8,7 +8,7 @@
   const navItems = [
     ['work', 'Work', '/case-studies/'],
     ['blueprint', 'Blueprint', '/blueprint/'],
-    ['systems', 'Nexus', '/basin-nexus/'],
+    ['systems', 'Nexus', '/flow-nexus/'],
     ['writing', 'Writing', '/blog/']
   ];
 
@@ -16,7 +16,7 @@
     if (body.dataset.lbAnalytics === 'off' || window.__lbInsightsLoaded) return;
     if (document.querySelector('script[src^="/assets/js/insights.js"]')) return;
     const script = document.createElement('script');
-    script.src = '/assets/js/insights.js?v=20261112-journeys';
+    script.src = '/assets/js/insights.js?v=20261215';
     script.defer = true;
     document.head.appendChild(script);
   }
