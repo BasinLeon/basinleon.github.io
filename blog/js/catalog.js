@@ -24,6 +24,10 @@
             let visibleCount = 12;
 
             const essentialUrls = new Set([
+                'posts/reading-standing-up.html',
+                'posts/sam-ink-the-deleted-sentence.html',
+                'posts/sam-ink-the-outage.html',
+                'posts/sam-ink-the-typewriter.html',
                 'posts/fragment-21.html',
                 'posts/bridge-walk.html',
                 'posts/one-win-is-not-a-system.html',
@@ -410,11 +414,11 @@
             if (initSort && ['newest', 'oldest', 'quick'].includes(initSort)) currentSort = initSort;
 
             if (!window.__lbReadingIndexPromise) {
-                window.__lbReadingIndexPromise = fetch('/blog/reading-index.json').then(r => r.ok ? r.json() : []).catch(() => []);
+                window.__lbReadingIndexPromise = fetch('/blog/reading-index.json?v=20261228').then(r => r.ok ? r.json() : []).catch(() => []);
             }
 
             Promise.all([
-                fetch('/data/posts.json?v=20261223').then(response => {
+                fetch('/data/posts.json?v=20261228').then(response => {
                     if (!response.ok) throw new Error(`Archive request failed: ${response.status}`);
                     return response.json();
                 }),
