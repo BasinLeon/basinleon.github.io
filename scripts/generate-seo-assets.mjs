@@ -57,7 +57,7 @@ const staticPages = [
   { path: "/tools/", priority: "0.85", changefreq: "weekly" },
   { path: "/work-with-me/", priority: "0.9", changefreq: "weekly" },
   { path: "/answers/", priority: "0.88", changefreq: "weekly" },
-  { path: "/basin-nexus/", priority: "0.92", changefreq: "weekly" },
+  { path: "/flow-nexus/", priority: "0.92", changefreq: "weekly" },
   { path: "/resume.html", priority: "0.75", changefreq: "monthly" },
   { path: "/assets/downloads/leon-basin-broken-gtm-motion.pdf", priority: "0.7", changefreq: "monthly" },
 ];

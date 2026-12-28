@@ -106,7 +106,7 @@ const mainRoutes = [
   "/library/",
   "/tools/",
   "/work-with-me/",
-  "/basin-nexus/",
+  "/flow-nexus/",
   "/docs/about/",
   "/docs/start-here/",
   "/docs/frameworks/",
