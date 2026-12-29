@@ -471,7 +471,7 @@ export function rangeSelection(url) {
   }
 
   const requestedDays = Number.parseInt(requestedValue, 10);
-  const days = [7, 30, 90, 365].includes(requestedDays) ? requestedDays : 30;
+  const days = [7, 30, 90, 365, 1095, 1825, 2555, 3650].includes(requestedDays) ? requestedDays : 30;
   if (days === 7) {
     return { mode: "range", days, since: sqlTime(Math.max(Date.now() - 7 * 86400000, Date.parse("2026-08-14T21:22:00Z"))) };
   }
@@ -676,7 +676,7 @@ async function dashboardData(request, env) {
     traffic_mode: trafficMode,
     traffic_quality: rows(35)[0] || {},
     generated_at: new Date().toISOString(),
-    retention_days: Number(env.RETENTION_DAYS || 400),
+    retention_days: Number(env.RETENTION_DAYS || 3650),
     integrity: {
       collection_started: "2026-08-09",
       clean_measurement_started: "2026-08-14",
@@ -725,7 +725,7 @@ async function dashboardData(request, env) {
 }
 
 async function cleanup(env) {
-  const retention = Math.min(730, Math.max(30, Number(env.RETENTION_DAYS || 400)));
+  const retention = Math.min(3650, Math.max(30, Number(env.RETENTION_DAYS || 3650)));
   await env.DB.prepare("DELETE FROM events WHERE received_at < datetime('now', ?)")
     .bind(`-${retention} days`)
     .run();
@@ -791,7 +791,7 @@ export default {
     if (request.method === "GET" && url.pathname === "/v1/dashboard") return dashboardData(request, env);
     if (request.method === "GET" && url.pathname === "/v1/notifications") return notificationFeed(request, env);
     if (request.method === "GET" && url.pathname === "/health") {
-      return json({ ok: true, storage: "d1", retention_days: Number(env.RETENTION_DAYS || 400) });
+      return json({ ok: true, storage: "d1", retention_days: Number(env.RETENTION_DAYS || 3650) });
     }
     return env.ASSETS.fetch(request);
   },

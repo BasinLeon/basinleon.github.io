@@ -32,7 +32,7 @@ const EMPTY = {
     kagi_zero_scroll_sessions: 0,
     sg_zero_scroll_sessions: 0
   },
-  retention_days: 400,
+  retention_days: 3650,
   integrity: {
     collection_started: "2026-08-09",
     clean_measurement_started: "2026-08-14",
@@ -583,7 +583,7 @@ function Login({ onUnlock, error, busy }) {
         <input id="owner-token" type="password" autoComplete="current-password" value={token} onChange={(event) => setToken(event.target.value)} autoFocus />
         {error && <div className="form-error" role="alert">{error}</div>}
         <button disabled={!token || busy}>{busy ? "Verifying…" : "Unlock dashboard"}</button>
-        <small>No raw IPs · 400-day retention · DNT respected</small>
+        <small>No raw IPs · 10-year retention · DNT respected</small>
       </form>
     </main>
   );
@@ -665,7 +665,18 @@ function Dashboard() {
           <div><h1>GTM Command Center</h1><p>Human-first operating telemetry for basinleon.github.io</p></div>
           <div className="intro-controls">
             <nav aria-label="Date range">
-              {["release", "clean", 7, 30, 90, 365].map((value) => <button className={days === value ? "active" : ""} key={value} disabled={busy} onClick={() => { setReleaseCommit(""); setDays(value); load(token, value, "", trafficMode); }}>{value === "release" ? "Since latest release" : value === "clean" ? "All clean data" : value === 365 ? "Up to 1 year" : `${value} days`}</button>)}
+              {[
+                ["release", "Since release"],
+                ["clean", "All clean"],
+                [7, "7d"],
+                [30, "30d"],
+                [90, "90d"],
+                [365, "1y"],
+                [1095, "3y"],
+                [1825, "5y"],
+                [2555, "7y"],
+                [3650, "10y"]
+              ].map(([value, label]) => <button className={days === value ? "active" : ""} key={value} disabled={busy} onClick={() => { setReleaseCommit(""); setDays(value); load(token, value, "", trafficMode); }}>{label}</button>)}
             </nav>
             <div className="book-two-filters" role="group" aria-label="Traffic quality filter">
               <button type="button" className={trafficMode === "human" ? "active" : ""} aria-pressed={trafficMode === "human"} disabled={busy} onClick={() => { setTrafficMode("human"); load(token, days, releaseCommit, "human"); }}>Human only</button>
@@ -788,7 +799,7 @@ function Dashboard() {
         <div hidden={section!=='Distribution'}><h1>Distribution desk</h1><p>Prepare a channel link, then follow the reading journey. Published posts remain in their original services.</p><DistributionCoach data={data} /><QuickActions ownerExcluded={ownerExcluded} onExcludeOwner={excludeOwner} /><DistributionReport key={days} rows={data.distribution} /></div>
         <div hidden={section!=='Conversations'}><h1>Conversations</h1><p className="coverage-note">{data.coverage_since || "…"} → {data.range_until || "…"} UTC · <button type="button" onClick={() => setSection("Overview")}>Change date range</button></p><RevenueOperations data={data} token={token} onSaved={() => load(token, days, releaseCommit, trafficMode)} ownerExcluded={ownerExcluded} /><ContactInbox rows={data.contact_submissions || []} /></div>
         <div hidden={section!=='Settings'}><h1>Measurement &amp; privacy</h1><SystemAttention health={data.system_health} ownerExcluded={ownerExcluded} /><button onClick={excludeOwner}>Verify & exclude my browser</button><DataIntegrity integrity={data.integrity || EMPTY.integrity} retentionDays={data.retention_days} ownerExcluded={ownerExcluded} /></div>
-        <footer>No raw IPs · {data.retention_days || 400}-day retention · DNT respected</footer>
+        <footer>No raw IPs · {number(data.retention_days || 3650)}-day retention · DNT respected</footer>
       </main>
     </div>
   );

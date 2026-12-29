@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { computeFunnelLeaks, computeGtmSummary, computeMachineIntelligence, detectEmailQaPattern } from '../src/gtm-metrics.js';
+import { rangeSelection } from '../worker/index.js';
 
 test('empty and undefined payloads return safe zeros without throwing', () => {
   const fromEmpty = computeGtmSummary({});
@@ -223,4 +224,15 @@ test('computeMachineIntelligence handles empty, Dec 29 0-referral, and active AI
   assert.equal(active.machineToHumanPct, 2.5);
   assert.equal(active.status, 'ok');
   assert.match(active.verdict, /25 attributable AI-referred human visits across 2 engines/);
+});
+
+test('rangeSelection accepts 1y, 3y, 5y, 7y, and 10y windows and clamps unknown days to 30', () => {
+  for (const expected of [365, 1095, 1825, 2555, 3650]) {
+    const selected = rangeSelection(new URL(`https://example.com/v1/dashboard?days=${expected}`));
+    assert.equal(selected.days, expected);
+    assert.equal(selected.mode, 'range');
+    assert.equal(selected.since >= '2026-08-09 00:00:00', true);
+  }
+  const fallback = rangeSelection(new URL('https://example.com/v1/dashboard?days=999'));
+  assert.equal(fallback.days, 30);
 });
