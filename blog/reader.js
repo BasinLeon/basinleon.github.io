@@ -1,4 +1,4 @@
-/* Flow::Nexus reading layer — unified save-for-later, quick archive bar, Substack subscribe.
+/* Flow::Nexus reading layer: unified save-for-later, quick archive bar, Substack subscribe.
    Self-contained. Syncs with saved-shelf.js (basin-saved-reading-v1) and defers progress bar to continuity.js. */
 (function () {
   if (window.__lbReaderLoaded) return;
@@ -355,7 +355,7 @@
           '<p>' + route.excerpt + '</p>' +
           '<div class="lb-fiction-bridge-links">' +
           '<a class="lb-fiction-bridge-primary" href="' + route.href + '" data-track="Blog-to-Fiction: bridge cta - ' + route.title + '">Read or listen →</a>' +
-          '<a class="lb-fiction-bridge-all" href="/blog/fiction/?utm_source=blog-bridge&utm_medium=owned&utm_campaign=blog-to-fiction&utm_content=bridge-all" data-track="Blog-to-Fiction: bridge folio">All 8 illustrated stories</a>' +
+          '<a class="lb-fiction-bridge-all" href="/blog/fiction/?utm_source=blog-bridge&utm_medium=owned&utm_campaign=blog-to-fiction&utm_content=bridge-all" data-track="Blog-to-Fiction: bridge folio">All 10 illustrated stories</a>' +
           '</div></div>';
 
         if (mountTarget.matches("article, main")) mountTarget.appendChild(bridge);
