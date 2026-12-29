@@ -328,3 +328,13 @@ h2{font-family:var(--serif);font-size:var(--text-heading);letter-spacing:.005em;
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}}
 @media print{.site-header,.profile-actions,.instruments-band,.contact-section{display:none}.profile{padding-top:0}.section{padding-block:24px}a{text-decoration:none}.career-entry{break-inside:avoid}}
+
+/* 2026-12-29 Cross-device smoothness, tactile press states, and offscreen paint savings */
+#instruments,#experience,#writing,#contact{content-visibility:auto;contain-intrinsic-size:auto 720px}
+.button,.motion-tab,.stage-tab,.nav-links a,.theme-toggle,.menu-toggle{touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform 120ms cubic-bezier(.22,1,.36,1),background-color 160ms ease,border-color 160ms ease,color 160ms ease}
+@media(prefers-reduced-motion:no-preference){
+  .button:active,.motion-tab:active,.stage-tab:active{transform:scale(.985)}
+}
+@media(pointer:coarse),(max-width:760px){
+  .plan90-band a[href="/work-with-me/"],.lb-contact-form__status a[href="/privacy/"]{display:inline-flex;align-items:center;min-height:44px;padding-inline:4px}
+}
