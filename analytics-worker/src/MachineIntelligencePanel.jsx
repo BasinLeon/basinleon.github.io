@@ -11,6 +11,30 @@ const BASELINE_ENGINES = [
     badge: 'None'
   },
   {
+    engine: 'Bing / Copilot',
+    accuracy: 'Correct',
+    citations: 'Cited (site, LI, Amazon)',
+    authority: '3 stale lines flagged',
+    status: 'ok',
+    badge: 'None'
+  },
+  {
+    engine: 'Google AI Overview',
+    accuracy: 'Correct',
+    citations: 'Cited (site, LI, Amazon)',
+    authority: 'Grounded overview',
+    status: 'ok',
+    badge: 'None'
+  },
+  {
+    engine: 'Perplexity',
+    accuracy: 'Correct (0 skater)',
+    citations: '4 stale LI/WP lines',
+    authority: 'Pending 5-probe',
+    status: 'warn',
+    badge: 'None'
+  },
+  {
     engine: 'Google / Gemini',
     accuracy: 'Collision',
     citations: '2/5 Cited (1 wrong URL)',
@@ -20,16 +44,8 @@ const BASELINE_ENGINES = [
   },
   {
     engine: 'ChatGPT',
-    accuracy: 'Pending',
-    citations: 'Baseline queued',
-    authority: 'Pending',
-    status: 'warn',
-    badge: 'Pending'
-  },
-  {
-    engine: 'Perplexity',
-    accuracy: 'Pending',
-    citations: 'Baseline queued',
+    accuracy: 'Pending (cold)',
+    citations: 'Cold baseline queued',
     authority: 'Pending',
     status: 'warn',
     badge: 'Pending'
