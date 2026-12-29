@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { healthAttention } from '../worker/system-state.js';
+import { detectEmailQaPattern } from './gtm-metrics.js';
 const labels={unique_visitors:'Unique visitors',visits:'Visits',engaged_visits:'Engaged visits',conversion_actions:'Conversion actions',request_clicks:'Request clicks',form_starts:'Form starts',email_actions:'Email actions'};
 export function ReleaseComparison({comparison}) {
  if(!comparison)return <section className="panel"><h2>Release comparison</h2><p>Unavailable: two successful deployment markers are required.</p></section>;
@@ -18,7 +19,8 @@ export function SystemAttention({health={},ownerExcluded,leads=[]}) {
 }
 export function EmailCounts({rows=[]}) {
  const labels={gmail:'Gmail',email:'mailto','copy-email':'Copy email'};
- return <section className="panel"><h2>Email CTA clicks</h2><p>Accepted hiring CTA events on the homepage, GTM Systems, résumé and case studies, split by Gmail, mailto and Copy email. Clicks are intent, not sent email.</p><div className="report-scroll"><table><thead><tr><th>Page</th><th>Route</th><th>Clicks</th><th>Sessions</th></tr></thead><tbody>{['/','/gtm-systems/','/resume.html','/case-studies/'].flatMap(page=>['gmail','email','copy-email'].map(route=>{const r=rows.find(r=>r.page===page&&r.destination===route);return <tr key={page+route}><th>{page}</th><td>{labels[route]}</td><td>{r?.clicks||0}</td><td>{r?.sessions||0}</td></tr>}))}</tbody></table></div></section>;
+ const qa=detectEmailQaPattern(rows);
+ return <section className="panel"><h2>Email CTA clicks</h2><p>Accepted hiring CTA events on the homepage, GTM Systems, résumé and case studies, split by Gmail, mailto and Copy email. Clicks are intent, not sent email.</p>{qa.suspectedQa&&<div className="qa-pattern-banner" role="note">{qa.note}</div>}<div className="report-scroll"><table><thead><tr><th>Page</th><th>Route</th><th>Clicks</th><th>Sessions</th></tr></thead><tbody>{['/','/gtm-systems/','/resume.html','/case-studies/'].flatMap(page=>['gmail','email','copy-email'].map(route=>{const r=rows.find(r=>r.page===page&&r.destination===route);return <tr key={page+route}><th>{page}</th><td>{labels[route]}</td><td>{r?.clicks||0}</td><td>{r?.sessions||0}</td></tr>}))}</tbody></table></div></section>;
 }
 
 export function PeriodComparison({comparison}) {
@@ -27,7 +29,7 @@ export function PeriodComparison({comparison}) {
  return <section className="panel period-comparison"><h2>Previous equal period</h2><p>Current: {current.since} → {current.until} UTC. Previous: {previous.since} → {previous.until} UTC. Adjacent windows have exactly the same duration.</p>{!available?<p>Previous period extends before collection began; no complete baseline. Choose 7 days or 30 days for a comparison.</p>:<div className="report-scroll"><table><thead><tr><th>Metric</th><th>Selected period</th><th>Previous period</th><th>Change</th></tr></thead><tbody>{Object.entries(metrics||{}).map(([key,m])=><tr key={key}><th>{labels[key]}</th><td>{m.current}</td><td>{m.previous}</td><td>{m.delta>0?'+':''}{m.delta}{m.percent===null?' · no prior baseline':` (${m.percent.toFixed(1)}%)`}</td></tr>)}</tbody></table></div>}</section>;
 }
 export function ReaderCohorts({rows=[]}) {
- const percent=(n,d)=>d?`${Math.round(n/d*100)}%`:'—';
+ const percent=(n,d)=>d?`${Math.round(n/d*100)}%`:'-';
  return <section className="panel reader-cohorts"><h2>Reader loyalty &amp; depth</h2><p>Groups use pageview sessions within the selected window. One-session visitors may have visited before this window. Rates below are shares of each group’s visits. Anonymous hashes cannot identify a person across browsers or cleared storage.</p><div className="report-scroll"><table><thead><tr><th>Audience</th><th>Visitors</th><th>Visits</th><th>Engaged 15s</th><th>Deep read ≥75%</th><th>Completed ≥100%</th></tr></thead><tbody>{['single','returning'].map(cohort=>{const r=rows.find(r=>r.cohort===cohort)||{};return <tr key={cohort}><th>{cohort==='single'?'One-session visitors':'Returning visitors'}</th><td>{r.visitors||0}</td><td>{r.visits||0}</td><td>{r.engaged||0} · {percent(r.engaged,r.visits)}</td><td>{r.deep_reads||0} · {percent(r.deep_reads,r.visits)}</td><td>{r.completed||0} · {percent(r.completed,r.visits)}</td></tr>})}</tbody></table></div></section>;
 }
 
@@ -85,8 +87,8 @@ export function FragmentFollowThrough({ report }) {
         <tbody>{report.rows.map(row => <tr key={`${row.fragment}:${row.destination}`}>
           <th scope="row"><a href={`https://basinleon.github.io${row.fragment}`} target="_blank" rel="noreferrer">{row.title || row.fragment}</a><br /><a href={`https://basinleon.github.io${row.destination}`} target="_blank" rel="noreferrer">{row.destination_title || row.destination}</a><br /><small>Coverage from {row.coverage_since} UTC</small></th>
           <td>{row.coverage_since < report.until ? row.landings : 'Outside coverage'}</td>
-          <td>{row.coverage_since < report.until ? countAndRate(row.clicks, row.landings) : '—'}</td>
-          <td>{row.coverage_since < report.until ? countAndRate(row.opens, row.landings) : '—'}</td>
+          <td>{row.coverage_since < report.until ? countAndRate(row.clicks, row.landings) : '-'}</td>
+          <td>{row.coverage_since < report.until ? countAndRate(row.opens, row.landings) : '-'}</td>
         </tr>)}</tbody>
       </table>
     </div>

@@ -1,4 +1,5 @@
 import { ReleaseComparison, EmailCounts, PeriodComparison, ReaderCohorts, SystemAttention, WritingRelease, WritingLibraryReport, FragmentFollowThrough, BookTwoFunnel } from './DecisionPanels.jsx';
+import GtmCommandBoard from './GtmCommandBoard.jsx';
 import RevenueOperations from './RevenueOperations.jsx';
 import { readOwnerConfirmation, saveOwnerConfirmation } from './owner-confirmation.js';
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -19,7 +20,7 @@ const EMPTY = {
   contact_submissions: [],
   reading_completion: [],
   returning_visitors: 0,
-  traffic_mode: "all",
+  traffic_mode: "human",
   traffic_quality: {
     total_sessions: 0,
     human_sessions: 0,
@@ -169,7 +170,7 @@ function DistributionReport({ rows }) {
     <label>Entry destination <select value={filter} onChange={event => setFilter(event.target.value)}><option value="all">All destinations</option><option value="fiction">Fiction and Sam &amp; Ink paths</option><option value="blog">Other blog paths</option></select></label>
     {!rows ? <p>Distribution data is unavailable. Reload after the server update.</p> : !visible.length ? <p>No matching entries in this window. Share a tracked link to begin collecting evidence.</p> : <div className="distribution-table" tabIndex="0" aria-label="Campaign reading results, scroll horizontally"><table>
       <thead><tr>{['Source / medium','Campaign / variation','Entry page','Visits','15s on entry','Engaged %','75% scroll on entry','Another story or post','Subscription clicks'].map(label => <th key={label}>{label}</th>)}</tr></thead>
-      <tbody>{visible.map((row,index) => <tr key={index}><td>{row.source}<small>{row.medium || 'Not tagged'}</small></td><td>{row.campaign || 'Not tagged'}</td><td>{row.destination}</td><td>{number(row.visits)}</td><td>{number(row.engaged)}</td><td>{row.visits ? `${Math.round(100 * row.engaged / row.visits)}%` : '—'}</td><td>{number(row.deep_scroll)}</td><td>{number(row.onward)}</td><td>{number(row.subscription_clicks)}</td></tr>)}</tbody>
+      <tbody>{visible.map((row,index) => <tr key={index}><td>{row.source}<small>{row.medium || 'Not tagged'}</small></td><td>{row.campaign || 'Not tagged'}</td><td>{row.destination}</td><td>{number(row.visits)}</td><td>{number(row.engaged)}</td><td>{row.visits ? `${Math.round(100 * row.engaged / row.visits)}%` : '-'}</td><td>{number(row.deep_scroll)}</td><td>{number(row.onward)}</td><td>{number(row.subscription_clicks)}</td></tr>)}</tbody>
     </table></div>}
     <p>15 seconds measures visible-tab time, not attention. Scroll depth does not prove completion. Subscription clicks do not confirm signups. Unattributed includes missing referrers, not just typed addresses. Inquiries remain in the private inbox; they are not linked to anonymous reader sessions.</p>
     <details><summary>Paid distribution calculator and two-week test</summary>
@@ -575,7 +576,7 @@ function Login({ onUnlock, error, busy }) {
   return (
     <main className="login-shell">
       <form onSubmit={(event) => { event.preventDefault(); onUnlock(token); }}>
-        <h1>Site Traffic</h1>
+        <h1>GTM Command Center</h1>
         <p>Private measurement for basinleon.github.io.</p>
         <label htmlFor="owner-token">Owner token</label>
         <input id="owner-token" type="password" autoComplete="current-password" value={token} onChange={(event) => setToken(event.target.value)} autoFocus />
@@ -591,7 +592,7 @@ function Dashboard() {
   const [section,setSection]=useState("Overview");
   const [token, setToken] = useState(() => sessionStorage.getItem("lb:owner-token") || "");
   const [days, setDays] = useState(7);
-  const [trafficMode, setTrafficMode] = useState("all");
+  const [trafficMode, setTrafficMode] = useState("human");
   const [releaseCommit,setReleaseCommit] = useState("");
   const [data, setData] = useState(EMPTY);
   const [error, setError] = useState("");
@@ -634,14 +635,20 @@ function Dashboard() {
     }
   }
 
-  useEffect(() => { if (token) load(token, days); }, []);
+  useEffect(() => { if (token) load(token, days, releaseCommit, trafficMode); }, []);
   const summary = data.summary;
-  const collecting = Number(summary.visits || 0) === 0;
   const returningPercent = useMemo(() => summary.unique_visitors
     ? Math.round((data.returning_visitors / Number(summary.unique_visitors)) * 100)
     : 0, [data.returning_visitors, summary.unique_visitors]);
+  const followTotals = useMemo(() => (data.fragment_follow_through?.rows || []).reduce(
+    (acc, row) => ({
+      clicks: acc.clicks + Number(row?.clicks || 0),
+      opens: acc.opens + Number(row?.opens || 0)
+    }),
+    { clicks: 0, opens: 0 }
+  ), [data.fragment_follow_through]);
 
-  if (!token) return <Login onUnlock={(value) => load(value, days)} error={error} busy={busy} />;
+  if (!token) return <Login onUnlock={(value) => load(value, days, "", trafficMode)} error={error} busy={busy} />;
 
   return (
     <div className="app-shell owner-workspace">
@@ -651,87 +658,131 @@ function Dashboard() {
       </header>
       <aside className="studio-sidebar"><p className="eyebrow">Creator studio</p><nav aria-label="Owner workspace">{['Overview','Library','Newsletter','Café','Distribution','Conversations','Settings'].map(label=><button key={label} aria-current={section===label?'page':undefined} className={section===label?'selected':''} onClick={()=>setSection(label)}>{label}</button>)}</nav><a href="https://basinleon.github.io" target="_blank" rel="noreferrer">View your website ↗</a><p>Write something.<br/>Give it a home.<br/>Invite people in.</p></aside>
       <main>
-        {error && <p role="alert">{error} <button onClick={()=>load()}>Retry loading</button></p>}
+        {error && <p role="alert" className="load-error">{error} <button onClick={()=>load(token, days, releaseCommit, trafficMode)}>Retry loading</button></p>}
         <div hidden={section!=='Overview'}>
         <section className="intro">
-          <div><h1>Site Traffic</h1><p>Owned, privacy-safe measurement for basinleon.github.io</p></div>
-          <nav aria-label="Date range">
-            {["release", "clean", 7, 30, 90, 365].map((value) => <button className={days === value ? "active" : ""} key={value} disabled={busy} onClick={() => { setReleaseCommit(""); setDays(value); load(token, value, "", trafficMode); }}>{value === "release" ? "Since latest release" : value === "clean" ? "All clean data" : value === 365 ? "Up to 1 year" : `${value} days`}</button>)}
-          </nav>
-          <div className="book-two-filters" role="group" aria-label="Traffic quality filter">
-            <button type="button" className={trafficMode === "all" ? "active" : ""} aria-pressed={trafficMode === "all"} disabled={busy} onClick={() => { setTrafficMode("all"); load(token, days, releaseCommit, "all"); }}>All traffic</button>
-            <button type="button" className={trafficMode === "human" ? "active" : ""} aria-pressed={trafficMode === "human"} disabled={busy} onClick={() => { setTrafficMode("human"); load(token, days, releaseCommit, "human"); }}>Human only (exclude crawler/proxy)</button>
+          <div><h1>GTM Command Center</h1><p>Human-first operating telemetry for basinleon.github.io</p></div>
+          <div className="intro-controls">
+            <nav aria-label="Date range">
+              {["release", "clean", 7, 30, 90, 365].map((value) => <button className={days === value ? "active" : ""} key={value} disabled={busy} onClick={() => { setReleaseCommit(""); setDays(value); load(token, value, "", trafficMode); }}>{value === "release" ? "Since latest release" : value === "clean" ? "All clean data" : value === 365 ? "Up to 1 year" : `${value} days`}</button>)}
+            </nav>
+            <div className="book-two-filters" role="group" aria-label="Traffic quality filter">
+              <button type="button" className={trafficMode === "human" ? "active" : ""} aria-pressed={trafficMode === "human"} disabled={busy} onClick={() => { setTrafficMode("human"); load(token, days, releaseCommit, "human"); }}>Human only</button>
+              <button type="button" className={trafficMode === "all" ? "active" : ""} aria-pressed={trafficMode === "all"} disabled={busy} onClick={() => { setTrafficMode("all"); load(token, days, releaseCommit, "all"); }}>All traffic</button>
+            </div>
           </div>
         </section>
 
-        <WritingRelease release={data.writing_release} until={data.range_until} onSelect={() => {
-          setReleaseCommit(data.writing_release.commit);
-          setDays('release');
-          load(token, 'release', data.writing_release.commit, trafficMode);
-        }} />
         <p className="coverage-note">Selected window: {data.selected_release ? `Since ${data.selected_release.name || data.selected_release.commit.slice(0, 8)}` : data.range_mode === 'clean' ? 'All clean measurement' : 'Recorded coverage'} · {data.coverage_since||'…'} → {data.range_until||'…'} UTC. Collection began August 9, 2026; clean measurement began August 14 at 21:22 UTC.</p>
-        <section className="metrics" aria-busy={busy}>
-          <Metric label="Unique visitors" value={summary.unique_visitors} note="Anonymous visitors with a pageview" />
-          <Metric label="Visits" value={summary.visits} note="Sessions with a pageview" />
-          <Metric label="Engaged visits" value={summary.engaged_visits} note="15 active seconds with reader interaction" />
-          <Metric label="Conversion actions" value={summary.conversion_actions} note="Commercial, operating or reader actions" />
-          <Metric label="Returning visitors" value={data.returning_visitors} share={`${returningPercent}% of unique visitors`} note="Visitors with pageviews in 2+ distinct sessions" />
-        </section>
-        {data.traffic_quality && <section className="panel" aria-label="Traffic quality separation">
-          <h2>Traffic quality</h2>
-          <p className="coverage-note">Separates zero-scroll, zero-click kagi.com and single-page Singapore sessions without deleting history. Showing <strong>{trafficMode === 'human' ? 'human only' : 'all traffic'}</strong>.</p>
-          <div className="book-two-summary">
-            <div className="book-two-card"><span>Human visits</span><strong>{number(data.traffic_quality.human_sessions || 0)}</strong><small>{number(data.traffic_quality.human_visitors || 0)} unique visitors</small></div>
-            <div className="book-two-card"><span>Human engaged (15s+)</span><strong>{number(data.traffic_quality.human_engaged || 0)}</strong><small>of {number(data.traffic_quality.human_sessions || 0)} human sessions</small></div>
-            <div className="book-two-card"><span>Separated crawler/proxy</span><strong>{number(data.traffic_quality.suspected_automated_sessions || 0)}</strong><small>{number(data.traffic_quality.suspected_automated_engaged || 0)} had idle 15s timer</small></div>
-            <div className="book-two-card"><span>kagi.com zero-scroll</span><strong>{number(data.traffic_quality.kagi_zero_scroll_sessions || 0)}</strong><small>0 scroll, 0 clicks</small></div>
-            <div className="book-two-card"><span>SG 1-page zero-scroll</span><strong>{number(data.traffic_quality.sg_zero_scroll_sessions || 0)}</strong><small>1 pageview, 0 scroll, 0 clicks</small></div>
-          </div>
-        </section>}
-        <details className="metric-definitions"><summary>How these numbers are counted</summary><p>All five cards use the selected UTC window above. Unique visitors use existing anonymous visitor hashes; visits use distinct pageview sessions. Engaged visits require at least 15 active seconds and real reader interaction (scroll, wheel, pointer, key, or touch) going forward. Conversion actions count accepted Conversion events, not people or verified inquiries. Returning visitors have pageviews in at least two distinct sessions within this window. Existing owner, test, DNT and GPC exclusions apply.</p></details>
-        <WritingLibraryReport report={data.writing_library} />
-        <BookTwoFunnel report={data.book_two} />
-        <FragmentFollowThrough report={data.fragment_follow_through} />
-        <PeriodComparison comparison={data.range_comparison} />
-        <ReaderCohorts rows={data.reader_cohorts||[]} />
 
-        <section className="primary-grid">
-          <section className="trend panel"><h2>Traffic over time</h2><Sparkline data={data.trend} releases={data.system_health?.releases||[]} /><details className="release-legend" open><summary>Release markers (UTC)</summary>{(data.system_health?.releases||[]).filter(r=>!data.trend.length||r.at.slice(0,10)>=data.trend[0].day).map(r=><p key={r.commit}><a href={r.url} target="_blank" rel="noreferrer">{r.commit.slice(0,8)}</a> · {r.at}</p>)}<small>Markers use the latest successful Pages workflow completion per commit; parallel deployment workflows can finish out of commit order.</small></details></section>
+        {/* Tier 1: Executive GTM Command Board + Primary Trend */}
+        <GtmCommandBoard
+          data={data}
+          trafficMode={trafficMode}
+          onSwitchTraffic={(nextMode) => { setTrafficMode(nextMode); load(token, days, releaseCommit, nextMode); }}
+          onOpenConversations={() => setSection("Conversations")}
+        />
+
+        <section className="primary-grid" aria-busy={busy}>
+          <section className="trend panel">
+            <h2>Traffic over time</h2>
+            <Sparkline data={data.trend} releases={data.system_health?.releases||[]} />
+            <details className="release-legend">
+              <summary>Release markers (UTC)</summary>
+              {(data.system_health?.releases||[]).filter(r=>!data.trend.length||r.at.slice(0,10)>=data.trend[0].day).map(r=><p key={r.commit}><a href={r.url} target="_blank" rel="noreferrer">{r.commit.slice(0,8)}</a> · {r.at}</p>)}
+              <small>Markers use the latest successful Pages workflow completion per commit; parallel deployment workflows can finish out of commit order.</small>
+            </details>
+          </section>
           <RankedList title="Top landing pages" rows={data.landing_pages} nameKey="page" emptyLabel="No landing pages yet" />
         </section>
 
-
-        <label className="panel">Release baseline <select value={releaseCommit} onChange={e=>{setReleaseCommit(e.target.value);setDays('release');load(token,'release',e.target.value);}}><option value="">Latest successful release</option>{(data.system_health?.releases||[]).slice(1).map(r=><option key={r.commit} value={r.commit}>{r.name || r.commit.slice(0,8)} · {r.at}</option>)}</select></label>
-        <details className="metric-definitions"><summary>Release history comparison (unequal windows)</summary><ReleaseComparison comparison={data.release_comparison} /></details>
-        <EmailCounts rows={data.email_ctas||[]} />
-        <ActivityReport recent={data.recent_activity} geography={data.geography} generatedAt={data.generated_at} busy={busy} onRefresh={() => load(token, days)} />
-
-        <section className="growth-grid" aria-label="Revenue and AI discovery">
+        {/* Tier 2: Commercial & GTM Strip */}
+        <section className="gtm-commercial-grid" aria-label="Commercial and GTM performance">
+          <HiringFunnel rows={data.hiring_funnel || []} />
           <RevenueFunnel values={data.revenue_funnel || EMPTY.revenue_funnel} />
+          <EmailCounts rows={data.email_ctas||[]} />
           <AiDiscovery rows={data.ai_referrals || []} />
-        </section>
-
-
-        <details className="report-disclosure"><summary>Writing &amp; fiction activity</summary><ReaderPages rows={data.reader_pages || []} /></details>
-
-
-
-        <section className="detail-grid">
           <RankedList title="Sources & campaigns" rows={data.sources} nameKey="source" emptyLabel="No sources yet" />
           <IntentPanel conversions={data.conversions} />
-          <HiringFunnel rows={data.hiring_funnel || []} />
-          <ReadingPanel rows={data.reading_completion} visits={Number(summary.visits || 0)} />
-          <section className="panel returning">
-            <h2>Returning visitors</h2>
-            <div><span>Anonymous repeat visitors</span><strong>{number(data.returning_visitors)}</strong><small>{returningPercent}% of unique visitors</small></div>
-          </section>
+        </section>
+
+        {/* Tier 3: Deep-Dive Accordions */}
+        <section className="disclosure-stack" aria-label="Deep-dive reports">
+          <details className="report-disclosure">
+            <summary>Traffic quality breakdown ({number(data.traffic_quality?.human_sessions || 0)} human · {number(data.traffic_quality?.suspected_automated_sessions || 0)} crawler/proxy filtered)</summary>
+            <div className="disclosure-body">
+              {data.traffic_quality && <section className="panel" aria-label="Traffic quality separation">
+                <p className="coverage-note">Separates zero-scroll, zero-click kagi.com and single-page Singapore sessions without deleting history. Showing <strong>{trafficMode === 'human' ? 'human only' : 'all traffic'}</strong>.</p>
+                <div className="book-two-summary">
+                  <div className="book-two-card"><span>Human visits</span><strong>{number(data.traffic_quality.human_sessions || 0)}</strong><small>{number(data.traffic_quality.human_visitors || 0)} unique visitors</small></div>
+                  <div className="book-two-card"><span>Human engaged (15s+)</span><strong>{number(data.traffic_quality.human_engaged || 0)}</strong><small>of {number(data.traffic_quality.human_sessions || 0)} human sessions</small></div>
+                  <div className="book-two-card"><span>Separated crawler/proxy</span><strong>{number(data.traffic_quality.suspected_automated_sessions || 0)}</strong><small>{number(data.traffic_quality.suspected_automated_engaged || 0)} had idle 15s timer</small></div>
+                  <div className="book-two-card"><span>kagi.com zero-scroll</span><strong>{number(data.traffic_quality.kagi_zero_scroll_sessions || 0)}</strong><small>0 scroll, 0 clicks</small></div>
+                  <div className="book-two-card"><span>SG 1-page zero-scroll</span><strong>{number(data.traffic_quality.sg_zero_scroll_sessions || 0)}</strong><small>1 pageview, 0 scroll, 0 clicks</small></div>
+                </div>
+              </section>}
+              <section className="metrics metrics-compact" aria-busy={busy}>
+                <Metric label="Unique visitors" value={summary.unique_visitors} note="Anonymous visitors with a pageview" />
+                <Metric label="Visits" value={summary.visits} note="Sessions with a pageview" />
+                <Metric label="Engaged visits" value={summary.engaged_visits} note="15 active seconds with reader interaction" />
+                <Metric label="Conversion actions" value={summary.conversion_actions} note="Commercial, operating or reader actions" />
+                <Metric label="Returning visitors" value={data.returning_visitors} share={`${returningPercent}% of unique visitors`} note="Visitors with pageviews in 2+ distinct sessions" />
+              </section>
+              <p className="coverage-note">All five cards use the selected UTC window above. Unique visitors use existing anonymous visitor hashes; visits use distinct pageview sessions. Engaged visits require at least 15 active seconds and real reader interaction (scroll, wheel, pointer, key, or touch) going forward. Conversion actions count accepted Conversion events, not people or verified inquiries. Returning visitors have pageviews in at least two distinct sessions within this window. Existing owner, test, DNT and GPC exclusions apply.</p>
+            </div>
+          </details>
+
+          <details className="report-disclosure">
+            <summary>Book Two · Fiction Funnel ({number(data.book_two?.summary?.book_two_sessions || 0)} sessions · {number(data.book_two?.summary?.substack_clicks || 0)} Substack clicks)</summary>
+            <div className="disclosure-body">
+              <BookTwoFunnel report={data.book_two} />
+            </div>
+          </details>
+
+          <details className="report-disclosure">
+            <summary>Read next follow-through ({number(followTotals.clicks)} clicks · {number(followTotals.opens)} opens)</summary>
+            <div className="disclosure-body">
+              <FragmentFollowThrough report={data.fragment_follow_through} />
+            </div>
+          </details>
+
+          <details className="report-disclosure">
+            <summary>Writing Library &amp; Reader Loyalty ({number(data.returning_visitors || 0)} returning · {number(data.writing_library?.hub_visits || 0)} library visits)</summary>
+            <div className="disclosure-body">
+              <WritingLibraryReport report={data.writing_library} />
+              <ReaderCohorts rows={data.reader_cohorts||[]} />
+              <div className="loyalty-grid">
+                <ReadingPanel rows={data.reading_completion} visits={Number(summary.visits || 0)} />
+                <section className="panel returning">
+                  <h2>Returning visitors</h2>
+                  <div><span>Anonymous repeat visitors</span><strong>{number(data.returning_visitors)}</strong><small>{returningPercent}% of unique visitors</small></div>
+                </section>
+              </div>
+              <ReaderPages rows={data.reader_pages || []} />
+            </div>
+          </details>
+
+          <details className="report-disclosure">
+            <summary>Recent activity, Geography &amp; Release comparisons</summary>
+            <div className="disclosure-body">
+              <ActivityReport recent={data.recent_activity} geography={data.geography} generatedAt={data.generated_at} busy={busy} onRefresh={() => load(token, days, releaseCommit, trafficMode)} />
+              <WritingRelease release={data.writing_release} until={data.range_until} onSelect={() => {
+                setReleaseCommit(data.writing_release.commit);
+                setDays('release');
+                load(token, 'release', data.writing_release.commit, trafficMode);
+              }} />
+              <label className="panel release-baseline-panel">Release baseline <select value={releaseCommit} onChange={e=>{setReleaseCommit(e.target.value);setDays('release');load(token,'release',e.target.value,trafficMode);}}><option value="">Latest successful release</option>{(data.system_health?.releases||[]).slice(1).map(r=><option key={r.commit} value={r.commit}>{r.name || r.commit.slice(0,8)} · {r.at}</option>)}</select></label>
+              <PeriodComparison comparison={data.range_comparison} />
+              <ReleaseComparison comparison={data.release_comparison} />
+            </div>
+          </details>
         </section>
         </div>
         <div hidden={section!=='Library'}><Library /></div>
         <div hidden={section!=='Newsletter'}><DraftStudio token={token} kind="newsletter" /></div>
         <div hidden={section!=='Café'}><DraftStudio token={token} kind="offer" /></div>
         <div hidden={section!=='Distribution'}><h1>Distribution desk</h1><p>Prepare a channel link, then follow the reading journey. Published posts remain in their original services.</p><DistributionCoach data={data} /><QuickActions ownerExcluded={ownerExcluded} onExcludeOwner={excludeOwner} /><DistributionReport key={days} rows={data.distribution} /></div>
-        <div hidden={section!=='Conversations'}><h1>Conversations</h1><p className="coverage-note">{data.coverage_since || "…"} → {data.range_until || "…"} UTC · <button type="button" onClick={() => setSection("Overview")}>Change date range</button></p><RevenueOperations data={data} token={token} onSaved={() => load()} ownerExcluded={ownerExcluded} /><ContactInbox rows={data.contact_submissions || []} /></div>
+        <div hidden={section!=='Conversations'}><h1>Conversations</h1><p className="coverage-note">{data.coverage_since || "…"} → {data.range_until || "…"} UTC · <button type="button" onClick={() => setSection("Overview")}>Change date range</button></p><RevenueOperations data={data} token={token} onSaved={() => load(token, days, releaseCommit, trafficMode)} ownerExcluded={ownerExcluded} /><ContactInbox rows={data.contact_submissions || []} /></div>
         <div hidden={section!=='Settings'}><h1>Measurement &amp; privacy</h1><SystemAttention health={data.system_health} ownerExcluded={ownerExcluded} /><button onClick={excludeOwner}>Verify & exclude my browser</button><DataIntegrity integrity={data.integrity || EMPTY.integrity} retentionDays={data.retention_days} ownerExcluded={ownerExcluded} /></div>
         <footer>No raw IPs · {data.retention_days || 400}-day retention · DNT respected</footer>
       </main>
