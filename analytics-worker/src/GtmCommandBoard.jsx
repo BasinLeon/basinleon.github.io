@@ -39,7 +39,7 @@ export default function GtmCommandBoard({ data, trafficMode, onSwitchTraffic, on
           <span className="gtm-kpi-label">Human visits</span>
           <strong className="gtm-kpi-value">{fmt(summary.humanVisits)}</strong>
           <small className="gtm-kpi-note">
-            {fmt(summary.humanUnique)} unique · {fmt(summary.returningVisitors)} returning ({summary.returningRate}%)
+            {fmt(summary.humanUnique)} unique · {fmt(summary.returningVisitors)} returning ({summary.returningRate}%{summary.returningScope === 'all' ? ' all' : ''})
           </small>
         </article>
 

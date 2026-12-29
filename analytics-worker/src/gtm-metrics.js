@@ -35,6 +35,7 @@ export function computeGtmSummary(data) {
     ? num(summary.engaged_visits)
     : num(quality.human_engaged ?? summary.engaged_visits);
   const returningVisitors = num(safe.returning_visitors);
+  const returningDenominator = mode === 'human' ? humanUnique : num(summary.unique_visitors);
 
   const hiringRows = Array.isArray(safe.hiring_funnel) ? safe.hiring_funnel : [];
   const hiringProof = hiringRows.reduce(
@@ -55,7 +56,8 @@ export function computeGtmSummary(data) {
     engagedVisits,
     engagedRate: pct(engagedVisits, humanVisits),
     returningVisitors,
-    returningRate: pct(returningVisitors, humanUnique),
+    returningRate: pct(returningVisitors, returningDenominator),
+    returningScope: mode,
     commercialDoors,
     verifiedInquiries,
     testInquiries,
@@ -79,10 +81,10 @@ export function computeFunnelLeaks(data) {
     { landings: 0, clicks: 0, opens: 0 }
   );
   let readNextStatus = 'ok';
-  let readNextDetail = `${formatCount(readNext.clicks)} clicks -> ${formatCount(readNext.opens)} opens from ${formatCount(readNext.landings)} landings.`;
+  let readNextDetail = `${formatCount(readNext.clicks)} click${readNext.clicks === 1 ? '' : 's'} -> ${formatCount(readNext.opens)} opens from ${formatCount(readNext.landings)} landings.`;
   if (readNext.landings > 0 && readNext.opens === 0) {
     readNextStatus = 'leak';
-    readNextDetail = `0 opens across ${formatCount(readNext.landings)} landing sessions (${formatCount(readNext.clicks)} clicks). End-of-piece bridges are dead ends.`;
+    readNextDetail = `0 opens across ${formatCount(readNext.landings)} landing sessions (${formatCount(readNext.clicks)} click${readNext.clicks === 1 ? '' : 's'}). End-of-piece bridges are dead ends.`;
   } else if (readNext.landings > 0 && readNext.opens / readNext.landings < 0.02) {
     readNextStatus = 'warn';
     readNextDetail = `Low follow-through (${formatRate(readNext.opens, readNext.landings)}). Tighten the Read next hook and placement.`;

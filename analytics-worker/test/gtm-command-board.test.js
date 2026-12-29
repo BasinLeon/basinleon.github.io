@@ -13,6 +13,7 @@ test('empty and undefined payloads return safe zeros without throwing', () => {
     engagedRate: 0,
     returningVisitors: 0,
     returningRate: 0,
+    returningScope: 'human',
     commercialDoors: 0,
     verifiedInquiries: 0,
     testInquiries: 0,
@@ -83,6 +84,7 @@ test('Dec 29 realistic payload flags all 4 funnel leaks and uniform 1/1 QA patte
 
   const leaks = new Map(computeFunnelLeaks(data).map((item) => [item.id, item]));
   assert.equal(leaks.get('read-next').status, 'leak');
+  assert.match(leaks.get('read-next').detail, /\(1 click\)/);
   assert.equal(leaks.get('substack-bridge').status, 'leak');
   assert.equal(leaks.get('hub-to-map').status, 'leak');
   assert.equal(leaks.get('ai-referrals').status, 'warn');
@@ -233,6 +235,15 @@ test('rangeSelection accepts 1y, 3y, 5y, 7y, and 10y windows and clamps unknown 
     assert.equal(selected.mode, 'range');
     assert.equal(selected.since >= '2026-08-09 00:00:00', true);
   }
+  const allMode = computeGtmSummary({
+    traffic_mode: 'all',
+    summary: { visits: 3846, unique_visitors: 3622, engaged_visits: 1110 },
+    returning_visitors: 65,
+    traffic_quality: { human_sessions: 1476, human_visitors: 1264, human_engaged: 254 }
+  });
+  assert.equal(allMode.returningScope, 'all');
+  assert.equal(allMode.returningRate, 2);
+
   const fallback = rangeSelection(new URL('https://example.com/v1/dashboard?days=999'));
   assert.equal(fallback.days, 30);
 });
