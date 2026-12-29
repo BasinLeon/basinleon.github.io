@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { computeFunnelLeaks, computeGtmSummary, detectEmailQaPattern } from '../src/gtm-metrics.js';
+import { computeFunnelLeaks, computeGtmSummary, computeMachineIntelligence, detectEmailQaPattern } from '../src/gtm-metrics.js';
 
 test('empty and undefined payloads return safe zeros without throwing', () => {
   const fromEmpty = computeGtmSummary({});
@@ -175,4 +175,52 @@ test('unicode names and huge counts format cleanly without NaN', () => {
     assert.equal(item.metric.includes('NaN'), false);
     assert.equal(item.detail.includes('NaN'), false);
   }
+});
+
+test('computeMachineIntelligence handles empty, Dec 29 0-referral, and active AI referral states', () => {
+  const empty = computeMachineIntelligence(null);
+  assert.deepEqual(empty, {
+    crawlerReads: 0,
+    kagiCrawls: 0,
+    sgProxy: 0,
+    aiReferrals: 0,
+    aiEngineCount: 0,
+    machineToHumanPct: 0,
+    status: 'idle',
+    verdict: 'No crawler or AI-referral sessions recorded in this window.'
+  });
+
+  const dec29 = computeMachineIntelligence({
+    traffic_quality: {
+      suspected_automated_sessions: 2370,
+      kagi_zero_scroll_sessions: 1956,
+      sg_zero_scroll_sessions: 1148
+    },
+    ai_referrals: []
+  });
+  assert.equal(dec29.crawlerReads, 2370);
+  assert.equal(dec29.kagiCrawls, 1956);
+  assert.equal(dec29.sgProxy, 1148);
+  assert.equal(dec29.aiReferrals, 0);
+  assert.equal(dec29.machineToHumanPct, 0);
+  assert.equal(dec29.status, 'warn');
+  assert.match(dec29.verdict, /2,370/);
+
+  const active = computeMachineIntelligence({
+    traffic_quality: {
+      suspected_automated_sessions: 1000,
+      kagi_zero_scroll_sessions: 600,
+      sg_zero_scroll_sessions: 200
+    },
+    ai_referrals: [
+      { source: 'chatgpt.com', visits: 15 },
+      { source: 'perplexity.ai', visits: 10 },
+      { source: 'grok.com', visits: 0 }
+    ]
+  });
+  assert.equal(active.aiReferrals, 25);
+  assert.equal(active.aiEngineCount, 2);
+  assert.equal(active.machineToHumanPct, 2.5);
+  assert.equal(active.status, 'ok');
+  assert.match(active.verdict, /25 attributable AI-referred human visits across 2 engines/);
 });

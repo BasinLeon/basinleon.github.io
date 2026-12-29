@@ -1,5 +1,6 @@
 import { ReleaseComparison, EmailCounts, PeriodComparison, ReaderCohorts, SystemAttention, WritingRelease, WritingLibraryReport, FragmentFollowThrough, BookTwoFunnel } from './DecisionPanels.jsx';
 import GtmCommandBoard from './GtmCommandBoard.jsx';
+import MachineIntelligencePanel from './MachineIntelligencePanel.jsx';
 import RevenueOperations from './RevenueOperations.jsx';
 import { readOwnerConfirmation, saveOwnerConfirmation } from './owner-confirmation.js';
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -695,6 +696,9 @@ function Dashboard() {
           </section>
           <RankedList title="Top landing pages" rows={data.landing_pages} nameKey="page" emptyLabel="No landing pages yet" />
         </section>
+
+        {/* Tier 1.5: Machine & Agent Intelligence */}
+        <MachineIntelligencePanel data={data} />
 
         {/* Tier 2: Commercial & GTM Strip */}
         <section className="gtm-commercial-grid" aria-label="Commercial and GTM performance">

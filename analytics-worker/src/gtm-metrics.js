@@ -186,3 +186,42 @@ export function detectEmailQaPattern(rows) {
     note
   };
 }
+
+export function computeMachineIntelligence(data) {
+  const safe = data && typeof data === 'object' ? data : {};
+  const quality = safe.traffic_quality && typeof safe.traffic_quality === 'object'
+    ? safe.traffic_quality
+    : {};
+  const aiRows = Array.isArray(safe.ai_referrals) ? safe.ai_referrals : [];
+
+  const crawlerReads = num(quality.suspected_automated_sessions);
+  const kagiCrawls = num(quality.kagi_zero_scroll_sessions);
+  const sgProxy = num(quality.sg_zero_scroll_sessions);
+  const activeEngines = aiRows.filter((row) => num(row?.visits) > 0);
+  const aiReferrals = activeEngines.reduce((sum, row) => sum + num(row?.visits), 0);
+  const aiEngineCount = activeEngines.length;
+  const machineToHumanPct = crawlerReads > 0
+    ? Number(((aiReferrals / crawlerReads) * 100).toFixed(2))
+    : 0;
+
+  let status = 'idle';
+  let verdict = 'No crawler or AI-referral sessions recorded in this window.';
+  if (aiReferrals > 0) {
+    status = 'ok';
+    verdict = `${formatCount(aiReferrals)} attributable AI-referred human visits across ${aiEngineCount} engine${aiEngineCount === 1 ? '' : 's'}.`;
+  } else if (crawlerReads > 0) {
+    status = 'warn';
+    verdict = `Machines are reading (${formatCount(crawlerReads)} crawler/proxy sessions), but 0 humans have arrived via AI referrals yet.`;
+  }
+
+  return {
+    crawlerReads,
+    kagiCrawls,
+    sgProxy,
+    aiReferrals,
+    aiEngineCount,
+    machineToHumanPct,
+    status,
+    verdict
+  };
+}
