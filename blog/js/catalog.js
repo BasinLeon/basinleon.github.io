@@ -24,6 +24,7 @@
             let visibleCount = 12;
 
             const essentialUrls = new Set([
+                'posts/tactics-get-tired-systems-compound.html',
                 'posts/reading-standing-up.html',
                 'posts/sam-ink-the-deleted-sentence.html',
                 'posts/sam-ink-the-outage.html',
