@@ -498,6 +498,19 @@
     updateActiveTime();
     lastTick = Date.now();
   });
+  window.addEventListener("lb:librarian-query", function (event) {
+    const d = event.detail || {};
+    const q = String(d.query || "").trim();
+    if (!q) return;
+    record("Conversion", {
+      category: "Reader interest",
+      action: "librarian-question",
+      destination: cleanPath(d.topUrl || "/blog/"),
+      label: cleanLabel(q),
+      region: "librarian"
+    }, { beacon: true });
+  });
+
   window.addEventListener("pagehide", function () {
     updateActiveTime();
     record("Reading Time", { seconds: Math.round(activeSeconds) }, { beacon: true });
