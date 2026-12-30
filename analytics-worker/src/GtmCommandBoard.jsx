@@ -35,18 +35,24 @@ export default function GtmCommandBoard({ data, trafficMode, onSwitchTraffic, on
       </div>
 
       <div className="gtm-kpi-grid">
-        <article className="gtm-kpi-card">
-          <span className="gtm-kpi-label">Human visits</span>
-          <strong className="gtm-kpi-value">{fmt(summary.humanVisits)}</strong>
+        <article className={`gtm-kpi-card${isHuman ? '' : ' is-all-traffic'}`}>
+          <span className="gtm-kpi-label">{isHuman ? 'Human visits' : 'All visits (human + machine)'}</span>
+          <strong className="gtm-kpi-value">{fmt(summary.headlineVisits)}</strong>
           <small className="gtm-kpi-note">
-            {fmt(summary.humanUnique)} unique · {fmt(summary.returningVisitors)} returning ({summary.returningRate}%{summary.returningScope === 'all' ? ' all' : ''})
+            {isHuman
+              ? `${fmt(summary.humanUnique)} unique · ${fmt(summary.returningVisitors)} returning (${summary.returningRate}%)`
+              : `${fmt(summary.humanVisits)} human · ${fmt(summary.filteredAutomated)} crawler/proxy · ${fmt(summary.headlineUnique)} unique · ${fmt(summary.returningVisitors)} returning (${summary.returningRate}% all)`}
           </small>
         </article>
 
-        <article className="gtm-kpi-card">
-          <span className="gtm-kpi-label">Engaged humans (15s+)</span>
-          <strong className="gtm-kpi-value">{fmt(summary.engagedVisits)}</strong>
-          <small className="gtm-kpi-note">{summary.engagedRate}% engagement rate</small>
+        <article className={`gtm-kpi-card${isHuman ? '' : ' is-all-traffic'}`}>
+          <span className="gtm-kpi-label">{isHuman ? 'Engaged humans (15s+)' : 'Engaged visits (15s+)'}</span>
+          <strong className="gtm-kpi-value">{fmt(summary.headlineEngaged)}</strong>
+          <small className="gtm-kpi-note">
+            {isHuman
+              ? `${summary.headlineEngagedRate}% engagement rate`
+              : `${summary.headlineEngagedRate}% total · ${fmt(summary.engagedVisits)} human · ${fmt(summary.automatedEngaged)} automated idle`}
+          </small>
         </article>
 
         <article className="gtm-kpi-card">

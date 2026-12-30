@@ -589,17 +589,71 @@ function Login({ onUnlock, error, busy }) {
   );
 }
 
+const ALLOWED_DAYS = ["release", "clean", 7, 30, 90, 365, 1095, 1825, 2555, 3650];
+const DISCLOSURE_KEYS = ["traffic", "book-two", "read-next", "library", "activity"];
+
+function readSavedDays() {
+  try {
+    const raw = localStorage.getItem("lb:range-days");
+    if (!raw) return 7;
+    if (raw === "release" || raw === "clean") return raw;
+    const parsed = Number(raw);
+    return ALLOWED_DAYS.includes(parsed) ? parsed : 7;
+  } catch {
+    return 7;
+  }
+}
+
+function readSavedTrafficMode() {
+  try {
+    const raw = localStorage.getItem("lb:traffic-mode");
+    return raw === "all" || raw === "human" ? raw : "human";
+  } catch {
+    return "human";
+  }
+}
+
+function savePreference(key, value) {
+  try { localStorage.setItem(key, String(value)); } catch {}
+}
+
 function Dashboard() {
   const [section,setSection]=useState("Overview");
   const [token, setToken] = useState(() => sessionStorage.getItem("lb:owner-token") || "");
-  const [days, setDays] = useState(7);
-  const [trafficMode, setTrafficMode] = useState("human");
+  const [days, setDays] = useState(readSavedDays);
+  const [trafficMode, setTrafficMode] = useState(readSavedTrafficMode);
+  const [openDisclosures, setOpenDisclosures] = useState(() => new Set());
   const [releaseCommit,setReleaseCommit] = useState("");
   const [data, setData] = useState(EMPTY);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(Boolean(token));
   const [ownerExcluded, setOwnerExcluded] = useState(readOwnerConfirmation);
   const ownerPopup = useRef(null);
+
+  function selectDays(nextDays, nextRelease = "") {
+    setReleaseCommit(nextRelease);
+    setDays(nextDays);
+    savePreference("lb:range-days", nextDays);
+    load(token, nextDays, nextRelease, trafficMode);
+  }
+
+  function selectTrafficMode(nextMode) {
+    const valid = nextMode === "all" ? "all" : "human";
+    setTrafficMode(valid);
+    savePreference("lb:traffic-mode", valid);
+    load(token, days, releaseCommit, valid);
+  }
+
+  function toggleDisclosure(key, isOpen) {
+    setOpenDisclosures((prev) => {
+      const next = new Set(prev);
+      if (isOpen) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  }
+
+  const allDisclosuresOpen = DISCLOSURE_KEYS.every((key) => openDisclosures.has(key));
 
   useEffect(() => {
     function receiveOwnerStatus(event) {
@@ -676,11 +730,11 @@ function Dashboard() {
                 [1825, "5y"],
                 [2555, "7y"],
                 [3650, "10y"]
-              ].map(([value, label]) => <button className={days === value ? "active" : ""} key={value} disabled={busy} onClick={() => { setReleaseCommit(""); setDays(value); load(token, value, "", trafficMode); }}>{label}</button>)}
+              ].map(([value, label]) => <button className={days === value ? "active" : ""} key={value} disabled={busy} onClick={() => selectDays(value, "")}>{label}</button>)}
             </nav>
             <div className="book-two-filters" role="group" aria-label="Traffic quality filter">
-              <button type="button" className={trafficMode === "human" ? "active" : ""} aria-pressed={trafficMode === "human"} disabled={busy} onClick={() => { setTrafficMode("human"); load(token, days, releaseCommit, "human"); }}>Human only</button>
-              <button type="button" className={trafficMode === "all" ? "active" : ""} aria-pressed={trafficMode === "all"} disabled={busy} onClick={() => { setTrafficMode("all"); load(token, days, releaseCommit, "all"); }}>All traffic</button>
+              <button type="button" className={trafficMode === "human" ? "active" : ""} aria-pressed={trafficMode === "human"} disabled={busy} onClick={() => selectTrafficMode("human")}>Human only</button>
+              <button type="button" className={trafficMode === "all" ? "active" : ""} aria-pressed={trafficMode === "all"} disabled={busy} onClick={() => selectTrafficMode("all")}>All traffic</button>
             </div>
           </div>
         </section>
@@ -691,7 +745,7 @@ function Dashboard() {
         <GtmCommandBoard
           data={data}
           trafficMode={trafficMode}
-          onSwitchTraffic={(nextMode) => { setTrafficMode(nextMode); load(token, days, releaseCommit, nextMode); }}
+          onSwitchTraffic={selectTrafficMode}
           onOpenConversations={() => setSection("Conversations")}
         />
 
@@ -723,7 +777,17 @@ function Dashboard() {
 
         {/* Tier 3: Deep-Dive Accordions */}
         <section className="disclosure-stack" aria-label="Deep-dive reports">
-          <details className="report-disclosure">
+          <div className="disclosure-toolbar">
+            <span>Deep-dive reports ({DISCLOSURE_KEYS.length})</span>
+            <button
+              type="button"
+              className="disclosure-toggle-all"
+              onClick={() => setOpenDisclosures(allDisclosuresOpen ? new Set() : new Set(DISCLOSURE_KEYS))}
+            >
+              {allDisclosuresOpen ? "Collapse all" : "Expand all"}
+            </button>
+          </div>
+          <details className="report-disclosure" open={openDisclosures.has("traffic")} onToggle={(e) => toggleDisclosure("traffic", e.currentTarget.open)}>
             <summary>Traffic quality breakdown ({number(data.traffic_quality?.human_sessions || 0)} human · {number(data.traffic_quality?.suspected_automated_sessions || 0)} crawler/proxy filtered)</summary>
             <div className="disclosure-body">
               {data.traffic_quality && <section className="panel" aria-label="Traffic quality separation">
@@ -747,21 +811,21 @@ function Dashboard() {
             </div>
           </details>
 
-          <details className="report-disclosure">
-            <summary>Book Two · Fiction Funnel ({number(data.book_two?.summary?.book_two_sessions || 0)} sessions · {number(data.book_two?.summary?.substack_clicks || 0)} Substack clicks)</summary>
+          <details className="report-disclosure" open={openDisclosures.has("book-two")} onToggle={(e) => toggleDisclosure("book-two", e.currentTarget.open)}>
+            <summary>Book Two · Fiction Funnel ({number(data.book_two?.summary?.book_two_sessions || 0)} sessions · {number(data.book_two?.summary?.substack_clicks || 0)} Substack {Number(data.book_two?.summary?.substack_clicks || 0) === 1 ? "click" : "clicks"})</summary>
             <div className="disclosure-body">
               <BookTwoFunnel report={data.book_two} />
             </div>
           </details>
 
-          <details className="report-disclosure">
-            <summary>Read next follow-through ({number(followTotals.clicks)} clicks · {number(followTotals.opens)} opens)</summary>
+          <details className="report-disclosure" open={openDisclosures.has("read-next")} onToggle={(e) => toggleDisclosure("read-next", e.currentTarget.open)}>
+            <summary>Read next follow-through ({number(followTotals.clicks)} {followTotals.clicks === 1 ? "click" : "clicks"} · {number(followTotals.opens)} {followTotals.opens === 1 ? "open" : "opens"})</summary>
             <div className="disclosure-body">
               <FragmentFollowThrough report={data.fragment_follow_through} />
             </div>
           </details>
 
-          <details className="report-disclosure">
+          <details className="report-disclosure" open={openDisclosures.has("library")} onToggle={(e) => toggleDisclosure("library", e.currentTarget.open)}>
             <summary>Writing Library &amp; Reader Loyalty ({number(data.returning_visitors || 0)} returning · {number(data.writing_library?.hub_visits || 0)} library visits)</summary>
             <div className="disclosure-body">
               <WritingLibraryReport report={data.writing_library} />
@@ -777,16 +841,12 @@ function Dashboard() {
             </div>
           </details>
 
-          <details className="report-disclosure">
+          <details className="report-disclosure" open={openDisclosures.has("activity")} onToggle={(e) => toggleDisclosure("activity", e.currentTarget.open)}>
             <summary>Recent activity, Geography &amp; Release comparisons</summary>
             <div className="disclosure-body">
               <ActivityReport recent={data.recent_activity} geography={data.geography} generatedAt={data.generated_at} busy={busy} onRefresh={() => load(token, days, releaseCommit, trafficMode)} />
-              <WritingRelease release={data.writing_release} until={data.range_until} onSelect={() => {
-                setReleaseCommit(data.writing_release.commit);
-                setDays('release');
-                load(token, 'release', data.writing_release.commit, trafficMode);
-              }} />
-              <label className="panel release-baseline-panel">Release baseline <select value={releaseCommit} onChange={e=>{setReleaseCommit(e.target.value);setDays('release');load(token,'release',e.target.value,trafficMode);}}><option value="">Latest successful release</option>{(data.system_health?.releases||[]).slice(1).map(r=><option key={r.commit} value={r.commit}>{r.name || r.commit.slice(0,8)} · {r.at}</option>)}</select></label>
+              <WritingRelease release={data.writing_release} until={data.range_until} onSelect={() => selectDays('release', data.writing_release.commit)} />
+              <label className="panel release-baseline-panel">Release baseline <select value={releaseCommit} onChange={e=>selectDays('release', e.target.value)}><option value="">Latest successful release</option>{(data.system_health?.releases||[]).slice(1).map(r=><option key={r.commit} value={r.commit}>{r.name || r.commit.slice(0,8)} · {r.at}</option>)}</select></label>
               <PeriodComparison comparison={data.range_comparison} />
               <ReleaseComparison comparison={data.release_comparison} />
             </div>

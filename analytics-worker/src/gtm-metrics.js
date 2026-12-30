@@ -25,17 +25,21 @@ export function computeGtmSummary(data) {
   const quality = safe.traffic_quality && typeof safe.traffic_quality === 'object' ? safe.traffic_quality : {};
   const mode = safe.traffic_mode === 'all' ? 'all' : 'human';
 
+  const headlineVisits = num(summary.visits);
+  const headlineUnique = num(summary.unique_visitors);
+  const headlineEngaged = num(summary.engaged_visits);
   const humanVisits = mode === 'human'
-    ? num(summary.visits)
-    : num(quality.human_sessions ?? summary.visits);
+    ? headlineVisits
+    : num(quality.human_sessions ?? headlineVisits);
   const humanUnique = mode === 'human'
-    ? num(summary.unique_visitors)
-    : num(quality.human_visitors ?? summary.unique_visitors);
+    ? headlineUnique
+    : num(quality.human_visitors ?? headlineUnique);
   const engagedVisits = mode === 'human'
-    ? num(summary.engaged_visits)
-    : num(quality.human_engaged ?? summary.engaged_visits);
+    ? headlineEngaged
+    : num(quality.human_engaged ?? headlineEngaged);
+  const automatedEngaged = num(quality.suspected_automated_engaged);
   const returningVisitors = num(safe.returning_visitors);
-  const returningDenominator = mode === 'human' ? humanUnique : num(summary.unique_visitors);
+  const returningDenominator = mode === 'human' ? humanUnique : headlineUnique;
 
   const hiringRows = Array.isArray(safe.hiring_funnel) ? safe.hiring_funnel : [];
   const hiringProof = hiringRows.reduce(
@@ -51,10 +55,16 @@ export function computeGtmSummary(data) {
   const filteredAutomated = num(quality.suspected_automated_sessions);
 
   return {
+    trafficMode: mode,
+    headlineVisits,
+    headlineUnique,
+    headlineEngaged,
+    headlineEngagedRate: pct(headlineEngaged, headlineVisits),
     humanVisits,
     humanUnique,
     engagedVisits,
     engagedRate: pct(engagedVisits, humanVisits),
+    automatedEngaged,
     returningVisitors,
     returningRate: pct(returningVisitors, returningDenominator),
     returningScope: mode,

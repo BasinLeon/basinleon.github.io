@@ -57,6 +57,9 @@ const AGENT_SURFACES = [
   { label: '/llms.txt', state: 'Live', status: 'ok' },
   { label: '/.well-known/poppy.json', state: 'Live', status: 'ok' },
   { label: '5 Core Canonicals', state: 'Verified', status: 'ok' },
+  { label: 'Kagi Small Web RSS', state: 'Listed', status: 'ok' },
+  { label: 'Tamis #1 (All-Time)', state: '107 pts', status: 'ok' },
+  { label: 'Small Web Shelf + Full RSS', state: 'Staged Jan 5', status: 'warn' },
   { label: 'Bing + IndexNow', state: 'Queued Jan 5', status: 'warn' },
   { label: 'WordPress BASIN::NEXUS', state: 'Retire / Redirect', status: 'leak' }
 ];

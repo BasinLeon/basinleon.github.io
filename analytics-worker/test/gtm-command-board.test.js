@@ -7,10 +7,16 @@ test('empty and undefined payloads return safe zeros without throwing', () => {
   const fromEmpty = computeGtmSummary({});
   const fromUndef = computeGtmSummary(undefined);
   assert.deepEqual(fromEmpty, {
+    trafficMode: 'human',
+    headlineVisits: 0,
+    headlineUnique: 0,
+    headlineEngaged: 0,
+    headlineEngagedRate: 0,
     humanVisits: 0,
     humanUnique: 0,
     engagedVisits: 0,
     engagedRate: 0,
+    automatedEngaged: 0,
     returningVisitors: 0,
     returningRate: 0,
     returningScope: 'human',
@@ -237,10 +243,25 @@ test('rangeSelection accepts 1y, 3y, 5y, 7y, and 10y windows and clamps unknown 
   }
   const allMode = computeGtmSummary({
     traffic_mode: 'all',
-    summary: { visits: 3846, unique_visitors: 3622, engaged_visits: 1110 },
+    summary: { visits: 3850, unique_visitors: 3622, engaged_visits: 1110 },
     returning_visitors: 65,
-    traffic_quality: { human_sessions: 1476, human_visitors: 1264, human_engaged: 254 }
+    traffic_quality: {
+      human_sessions: 1432,
+      human_visitors: 1231,
+      human_engaged: 242,
+      suspected_automated_sessions: 2418,
+      suspected_automated_engaged: 868
+    }
   });
+  assert.equal(allMode.trafficMode, 'all');
+  assert.equal(allMode.headlineVisits, 3850);
+  assert.equal(allMode.headlineUnique, 3622);
+  assert.equal(allMode.headlineEngaged, 1110);
+  assert.equal(allMode.headlineEngagedRate, 29);
+  assert.equal(allMode.humanVisits, 1432);
+  assert.equal(allMode.engagedVisits, 242);
+  assert.equal(allMode.automatedEngaged, 868);
+  assert.equal(allMode.filteredAutomated, 2418);
   assert.equal(allMode.returningScope, 'all');
   assert.equal(allMode.returningRate, 2);
 
