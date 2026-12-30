@@ -755,7 +755,16 @@ function Dashboard() {
             <Sparkline data={data.trend} releases={data.system_health?.releases||[]} />
             <details className="release-legend">
               <summary>Release markers (UTC)</summary>
-              {(data.system_health?.releases||[]).filter(r=>!data.trend.length||r.at.slice(0,10)>=data.trend[0].day).map(r=><p key={r.commit}><a href={r.url} target="_blank" rel="noreferrer">{r.commit.slice(0,8)}</a> · {r.at}</p>)}
+              {(() => {
+                const visible = (data.system_health?.releases||[]).filter(r=>!data.trend.length||r.at.slice(0,10)>=data.trend[0].day);
+                const latest = visible.slice(0, 10);
+                return (
+                  <>
+                    {latest.map(r=><p key={r.commit}><a href={r.url} target="_blank" rel="noreferrer">{r.commit.slice(0,8)}</a> · {r.at}</p>)}
+                    {visible.length > latest.length ? <small>Showing latest {latest.length} of {visible.length} recorded deployments. </small> : null}
+                  </>
+                );
+              })()}
               <small>Markers use the latest successful Pages workflow completion per commit; parallel deployment workflows can finish out of commit order.</small>
             </details>
           </section>
