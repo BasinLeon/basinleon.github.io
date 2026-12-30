@@ -22,12 +22,12 @@ class Card(HTMLParser):
   if tag=='h1':self.title=True
   if tag=='aside':
    if self.aside_depth:self.aside_depth+=1
-   elif 'read-next' in classes:self.aside_depth=1
+   elif 'read-next' in classes or 'lb-reading-next' in classes:self.aside_depth=1
   if tag=='nav':
    if self.nav_depth:self.nav_depth+=1
    elif 'hub-reading-next' in classes:self.nav_depth=1
   track=a.get('data-track','')
-  if tag=='a' and ((self.aside_depth and track=='Writing: read next') or (self.nav_depth and track in NAV_TRACKS)):
+  if tag=='a' and ((self.aside_depth and track=='Writing: read next') or (self.nav_depth and track in NAV_TRACKS) or ('story-cta-primary' in classes and track=='Writing: read next')):
    kind='aside' if self.aside_depth else 'nav'
    self.capture=[a.get('href',''),'',kind]
  def handle_data(self,text):
