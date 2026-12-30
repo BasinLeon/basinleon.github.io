@@ -143,16 +143,16 @@ The goal is print-like authority that stays effortless on iOS, iPadOS, and deskt
 Three curated families are loaded via a single Google Fonts request with `display=swap`:
 
 - **Display (`Instrument Serif`, 400, normal & italic):** Page titles, section headers, ledger entry titles, and epigraph quotes. Tight line-height (`1.08`), negative tracking (`-0.01em`), and `text-wrap: balance`.
-- **Prose & UI (`Manrope`, 400–700):** Body copy (`16px` / `1.65` line-height), navigation, search inputs (`max(16px, 1rem)` to prevent iOS Safari zoom), and buttons.
-- **Index & Labels (`JetBrains Mono`, 400–500):** Section kickers (`0.72rem`, uppercase, `0.07em` tracking), dates, reading times, and fragment numbers.
+- **Prose & UI (`Manrope`, 400-700):** Body copy (`16px` / `1.65` line-height), navigation, search inputs (`max(16px, 1rem)` to prevent iOS Safari zoom), and buttons.
+- **Index & Labels (`JetBrains Mono`, 400-500):** Section kickers (`0.72rem`, uppercase, `0.07em` tracking), dates, reading times, and fragment numbers.
 
 Fluid scale uses continuous `clamp()` steps (`clamp(2.75rem, 6vw, 4.5rem)` for H1, `clamp(2rem, 4vw, 3.25rem)` for H2, `clamp(1.5rem, 3vw, 2.1rem)` for ledger entries) so headings transition smoothly from iPhone to ultrawide displays.
 
 ## Layout
 
 - **Max Measure:** `1120px` content container with fluid inline gutter `clamp(16px, 4vw, 48px)`.
-- **Editorial Spread (`#start-here`):** 12-column asymmetric split (`7fr 5fr`) on desktop (`>= 1024px`), balanced 2-column (`1fr 1fr`) on tablet (`640–1023px`), single column (`1fr`) on mobile (`< 640px`).
-- **Reading Measure:** Body copy capped at `52ch–65ch` to protect reading rhythm.
+- **Editorial Spread (`#start-here`):** 12-column asymmetric split (`7fr 5fr`) on desktop (`>= 1024px`), balanced 2-column (`1fr 1fr`) on tablet (`640-1023px`), single column (`1fr`) on mobile (`< 640px`).
+- **Reading Measure:** Body copy capped at `52ch-65ch` to protect reading rhythm.
 - **Long-List Performance:** Catalog ledger rows apply `content-visibility: auto` with `contain-intrinsic-size: auto 96px` so 100+ archived entries stay fast on mobile Safari.
 - **Touch & Safe Areas:** All interactive links, filter chips, selects, and buttons enforce a `44px` minimum tap height; bottom footers respect `env(safe-area-inset-bottom)`.
 
@@ -160,10 +160,10 @@ Fluid scale uses continuous `clamp()` steps (`clamp(2.75rem, 6vw, 4.5rem)` for H
 
 Depth is expressed through **tonal stepping and hairline borders**, not heavy drop shadows:
 
-- **Level 0 (Ground):** `surface-obsidian` / `surface-paper` — continuous editorial canvas.
+- **Level 0 (Ground):** `surface-obsidian` / `surface-paper`: continuous editorial canvas.
 - **Level 1 (Inset / Active):** `card-obsidian` / `card-paper` bounded by `1px solid` hairline (`line-obsidian` / `line-paper`).
 - **Level 2 (Modal / Overlay):** Native `<dialog>` chapbook reader and `Cmd+K` command palette with subtle backdrop blur and high-contrast border.
-- **Motion Signature:** Decisive cubic easing `cubic-bezier(0.22, 1, 0.36, 1)` at `160ms–220ms` for hover reveals, image scale (`1.018`), and guarded `document.startViewTransition` switches. Never block first paint with scroll-reveal opacity `0`, and always honor `@media (prefers-reduced-motion: reduce)`.
+- **Motion Signature:** Decisive cubic easing `cubic-bezier(0.22, 1, 0.36, 1)` at `160ms-220ms` for hover reveals, image scale (`1.018`), and guarded `document.startViewTransition` switches. Never block first paint with scroll-reveal opacity `0`, and always honor `@media (prefers-reduced-motion: reduce)`.
 
 ## Shapes
 
