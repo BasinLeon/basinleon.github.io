@@ -452,7 +452,7 @@
       '<div class="lb-cmdk__head">' +
         '<h2 id="lb-cmdk-title" class="lb-cmdk__label">Jump to any room, tool, or essay</h2>' +
         '<label for="lb-cmdk-input" class="lb-cmdk__label">Search studio rooms, tools, and essays</label>' +
-        '<input id="lb-cmdk-input" class="lb-cmdk__input" type="search" autocomplete="off" spellcheck="false" placeholder="Jump to any room, tool, or essay…">' +
+        '<input id="lb-cmdk-input" class="lb-cmdk__input" type="search" autocomplete="off" spellcheck="false" placeholder="Jump to any room, or ask Ink (e.g. Fudo proof, what to read after...)">' +
         '<form method="dialog"><button class="lb-cmdk__close" value="close" aria-label="Close quick jump">Esc</button></form>' +
       '</div>' +
       '<ul class="lb-cmdk__list" id="lb-cmdk-list" role="listbox" aria-label="Search results"></ul>' +
@@ -475,49 +475,161 @@
 
     const escapeHtml = (s) => String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
+    const STOP = new Set([
+      "a", "an", "and", "are", "as", "at", "be", "by", "can", "do", "for", "from",
+      "how", "i", "in", "is", "it", "me", "my", "of", "on", "or", "read", "reading",
+      "should", "tell", "that", "the", "this", "to", "what", "where", "which", "who",
+      "with", "about", "after", "best", "next", "give", "show", "find", "start",
+      "like", "similar", "follow"
+    ]);
+    const scrubQuery = (raw) =>
+      String(raw || "")
+        .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[redacted]")
+        .replace(/(?:\+?1[\s.-]?)?(?:\(?\d{3}\)?[\s.-]?)\d{3}[\s.-]?\d{4}/g, "[redacted]")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 100);
+    const tokenize = (text) =>
+      String(text || "")
+        .toLowerCase()
+        .replace(/[^a-z0-9&\s-]/g, " ")
+        .split(/\s+/)
+        .filter((w) => w.length >= 2 && !STOP.has(w));
+    const emitQueryEvent = (rawQuery, topUrl, matchCount) => {
+      const cleanQ = scrubQuery(rawQuery);
+      if (cleanQ.length < 4) return;
+      window.dispatchEvent(
+        new CustomEvent("lb:librarian-query", {
+          detail: { query: cleanQ, topUrl: topUrl || "/blog/", matchCount: matchCount || 0 }
+        })
+      );
+    };
+    let lastMatches = [];
+
     const loadReadingIndex = () => {
       if (indexLoaded) return;
       indexLoaded = true;
-      const promise = window.__lbReadingIndexPromise || (window.__lbReadingIndexPromise = fetch("/blog/reading-index.json").then((r) => (r.ok ? r.json() : [])));
+      const promise = window.__lbInkDeskPromise || (window.__lbInkDeskPromise = fetch("/data/ink-librarian-index.json?v=20261230")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => (Array.isArray(data?.items) ? data.items : null))
+        .catch(() => null)
+        .then((items) => {
+          if (items && items.length) return items;
+          return fetch("/blog/reading-index.json").then((r) => (r.ok ? r.json() : [])).catch(() => []);
+        }));
       promise.then((rows) => {
         if (!Array.isArray(rows)) return;
-        const existing = new Set(cmdkItems.map((x) => x.url));
+        const byUrl = new Map(cmdkItems.map((x) => [x.url, x]));
         rows.forEach((row) => {
-          if (!row || !row.url || existing.has(row.url)) return;
-          existing.add(row.url);
-          const tags = Array.isArray(row.tags) ? row.tags.slice(0, 3).join(" · ") : "";
-          const mins = row.minutes ? `${row.minutes} min read` : "";
-          cmdkItems.push({
+          if (!row || !row.url) return;
+          const tags = Array.isArray(row.tags) ? row.tags : [];
+          const summary = row.summary || row.excerpt || "";
+          const metaParts = [row.date, row.minutes ? `${row.minutes} min read` : "", tags.slice(0, 3).join(" · "), summary].filter(Boolean);
+          const existing = byUrl.get(row.url);
+          if (existing) {
+            existing.tags = Array.from(new Set([...(existing.tags || []), ...tags]));
+            if (summary && !existing.summary) existing.summary = summary;
+            if (Array.isArray(row.neighbors) && row.neighbors.length) existing.neighbors = row.neighbors;
+            return;
+          }
+          const entry = {
             title: row.title || row.url,
             url: row.url,
-            type: (row.tags || []).some((t) => /fiction|sam & ink|fragment/i.test(t)) ? "Fiction" : "Essay",
-            meta: [row.date, mins, tags].filter(Boolean).join(" · ")
-          });
+            type: row.lane || (tags.some((t) => /fiction|sam & ink|fragment/i.test(t)) ? "Fiction" : "Essay"),
+            date: row.date || "",
+            tags,
+            summary,
+            neighbors: Array.isArray(row.neighbors) ? row.neighbors : [],
+            meta: summary || metaParts.join(" · ")
+          };
+          byUrl.set(row.url, entry);
+          cmdkItems.push(entry);
         });
         if (dialog.open) renderResults(input.value);
       }).catch(() => {});
     };
 
+    const findMatches = (query) => {
+      const qLower = String(query || "").toLowerCase().trim();
+      if (!qLower) return cmdkItems.slice(0, 12).map((item) => ({ item, badge: item.type }));
+
+      const rawWords = qLower.replace(/[^a-z0-9&\s-]/g, " ").split(/\s+/).filter((w) => w.length >= 2);
+      if (/(after|similar|like|next)/i.test(qLower)) {
+        let bestAnchor = null;
+        let bestHits = 0;
+        cmdkItems.forEach((it) => {
+          if (!Array.isArray(it.neighbors) || !it.neighbors.length) return;
+          const titleL = String(it.title || "").toLowerCase();
+          if (titleL.length >= 5 && qLower.includes(titleL)) {
+            if (titleL.length > bestHits) {
+              bestAnchor = it;
+              bestHits = titleL.length;
+            }
+            return;
+          }
+          const tWords = tokenize(titleL);
+          const hits = tWords.filter((w) => rawWords.includes(w)).length;
+          if (hits >= 2 && hits > bestHits) {
+            bestAnchor = it;
+            bestHits = hits;
+          }
+        });
+        if (bestAnchor) {
+          const byUrl = new Map(cmdkItems.map((x) => [x.url, x]));
+          return bestAnchor.neighbors.slice(0, 6).map((n) => ({
+            item: byUrl.get(n.url) || {
+              title: n.title,
+              url: n.url,
+              type: "Essay",
+              meta: `Closest next read after ${bestAnchor.title}`
+            },
+            badge: "Semantic match"
+          }));
+        }
+      }
+
+      const tokens = tokenize(qLower);
+      const searchTokens = tokens.length ? tokens : rawWords;
+      if (!searchTokens.length) return cmdkItems.slice(0, 12).map((item) => ({ item, badge: item.type }));
+
+      return cmdkItems
+        .map((item) => {
+          const titleL = String(item.title || "").toLowerCase();
+          const tagsL = (item.tags || []).join(" ").toLowerCase();
+          const sumL = `${item.summary || ""} ${item.meta || ""}`.toLowerCase();
+          const typeL = String(item.type || "").toLowerCase();
+          const urlL = String(item.url || "").toLowerCase();
+          let score = 0;
+          searchTokens.forEach((tok) => {
+            if (titleL.includes(tok)) score += 6;
+            if (tagsL.includes(tok)) score += 4;
+            if (sumL.includes(tok)) score += 2;
+            if (typeL.includes(tok)) score += 2;
+            if (urlL.includes(tok)) score += 1;
+          });
+          if (item.type === "Room" && score > 0) score += 1.5;
+          return { item, score, badge: item.type };
+        })
+        .filter((x) => x.score > 0)
+        .sort((a, b) => b.score - a.score || String(b.item.date || "").localeCompare(String(a.item.date || "")))
+        .slice(0, 18);
+    };
+
     const renderResults = (query) => {
-      const tokens = String(query || "").toLowerCase().trim().split(/\s+/).filter(Boolean);
-      const matches = tokens.length
-        ? cmdkItems.filter((item) => {
-            const hay = `${item.title} ${item.meta} ${item.type} ${item.url}`.toLowerCase();
-            return tokens.every((t) => hay.includes(t));
-          }).slice(0, 18)
-        : cmdkItems.slice(0, 12);
+      const results = findMatches(query);
+      lastMatches = results;
 
       activeIdx = 0;
-      countNode.textContent = `${matches.length} ${matches.length === 1 ? "match" : "matches"} · ${cmdkItems.length} indexed`;
-      if (!matches.length) {
-        list.innerHTML = `<li class="lb-cmdk__empty">No matches for "${escapeHtml(query)}". Try searching the <a href="/blog/?q=${encodeURIComponent(query)}" style="color:var(--lb-continuity-accent-bright)">Writing Library →</a></li>`;
+      countNode.textContent = `${results.length} ${results.length === 1 ? "match" : "matches"} · ${cmdkItems.length} indexed`;
+      if (!results.length) {
+        list.innerHTML = `<li class="lb-cmdk__empty">No matches for "${escapeHtml(query)}". <a href="/blog/#ink-librarian" style="color:var(--lb-continuity-accent-bright)">Ask Ink in the Writing Library →</a> · <a href="/#contact" style="color:var(--lb-continuity-accent-bright)">Send directly to Leon →</a></li>`;
         return;
       }
-      list.innerHTML = matches.map((item, i) => (
+      list.innerHTML = results.map(({ item, badge }, i) => (
         `<li class="lb-cmdk__item" role="option"><a href="${escapeHtml(item.url)}" aria-selected="${i === 0 ? "true" : "false"}">` +
           `<strong>${escapeHtml(item.title)}</strong>` +
-          `<small>${escapeHtml(item.meta)}</small>` +
-          `<span class="lb-cmdk__badge">${escapeHtml(item.type)}</span>` +
+          `<small>${escapeHtml(item.meta || item.summary || "")}</small>` +
+          `<span class="lb-cmdk__badge">${escapeHtml(badge || item.type)}</span>` +
         `</a></li>`
       )).join("");
     };
@@ -553,10 +665,18 @@
         if (event.isComposing || event.keyCode === 229) return;
         const selected = list.querySelector('.lb-cmdk__item a[aria-selected="true"]') || list.querySelector(".lb-cmdk__item a");
         if (selected) {
+          const href = selected.getAttribute("href");
+          emitQueryEvent(input.value, href, lastMatches.length);
           dialog.close();
-          location.href = selected.getAttribute("href");
+          location.href = href;
         }
       }
+    });
+
+    list.addEventListener("click", (event) => {
+      const a = event.target.closest(".lb-cmdk__item a");
+      if (!a) return;
+      emitQueryEvent(input.value, a.getAttribute("href"), lastMatches.length);
     });
 
     document.addEventListener("keydown", (event) => {

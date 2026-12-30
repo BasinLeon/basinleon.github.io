@@ -106,16 +106,21 @@ test('dashboard API includes book_two summary and ordered pages', async () => {
     INSERT INTO events(received_at, event_type, session_hash, visitor_hash, page, conversion_category, conversion_action)
     VALUES(?, ?, ?, ?, ?, ?, ?)
   `);
-  add.run('2026-11-29 14:00:00', 'Pageview', 's-hub', 'v-hub', BOOK_TWO_HUB, '', '');
-  add.run('2026-11-29 14:00:10', 'Conversion', 's-hub', 'v-hub', BOOK_TWO_HUB, 'Reader interest', 'reel-play');
-  add.run('2026-11-29 14:01:00', 'Pageview', 's-hub', 'v-hub', BOOK_TWO_MAP, '', '');
+  const baseMs = Date.now() - 3600_000;
+  const recentSql = (offsetSec = 0) =>
+    new Date(baseMs + offsetSec * 1000).toISOString().slice(0, 19).replace('T', ' ');
+  const recentIso = (offsetSec = 0) =>
+    new Date(baseMs + offsetSec * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+  add.run(recentSql(0), 'Pageview', 's-hub', 'v-hub', BOOK_TWO_HUB, '', '');
+  add.run(recentSql(10), 'Conversion', 's-hub', 'v-hub', BOOK_TWO_HUB, 'Reader interest', 'reel-play');
+  add.run(recentSql(60), 'Pageview', 's-hub', 'v-hub', BOOK_TWO_MAP, '', '');
 
   const env = {
     ADMIN_TOKEN: 'fixture-owner',
     SYSTEM_STATE: {
       validators: [],
       sitemap: { missing: [] },
-      releases: [{ commit: 'latest', at: '2026-11-28T00:00:00Z' }]
+      releases: [{ commit: 'latest', at: recentIso(-86400) }]
     },
     DB: {
       prepare(sql) {
