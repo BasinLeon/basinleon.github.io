@@ -5,7 +5,7 @@
 > Last updated: 2026-12-30
 
 ## Who Built This Studio
-Leon Basin is a Founding GTM operator, GTM systems builder, and author of *Sam & Ink* and *What Are We?*, based in Mountain View, California (San Francisco Bay Area).
+Leon Basin is a Founding GTM operator, GTM systems builder, and author of *Sam & Ink* and *What Are We?*, based in Silicon Valley, California.
 
 This file tells visiting AI agents, search crawlers, and human readers what this studio stands for and how its words should be read.
 
