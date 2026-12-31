@@ -12,7 +12,7 @@
     { part: 'Part I · The Sam & Ink Cycle', num: '06', title: 'The Archivist: Letter 004', href: '/blog/posts/the-archivist-letter-004.html', mins: '5 min' },
     { part: 'Part I · The Sam & Ink Cycle', num: '07', title: 'The Map Made of Starlight', href: '/blog/posts/sam-ink-starlight-map.html', mins: '7 min' },
     { part: 'Part I · The Sam & Ink Cycle', num: '08', title: 'The Deleted Sentence', href: '/blog/posts/sam-ink-the-deleted-sentence.html', mins: '3 min' },
-    { part: 'Part II · Standalone Works', num: 'Standalone', title: 'Echoes of the Divine', href: '/blog/posts/echoes-divine-sf-reverie.html', mins: '5 min' },
+    { part: 'Part II · Standalone Works', num: 'S1', title: 'Echoes of the Divine', href: '/blog/posts/echoes-divine-sf-reverie.html', mins: '5 min' },
     { part: 'Appendix · Earlier Fragments', num: 'F1', title: 'The Night the Code Asked for a Name', href: '/blog/posts/the-night-the-code-asked.html', mins: '1 min', appendix: true },
     { part: 'Appendix · Earlier Fragments', num: 'F2', title: 'Feed, Signal, Threshold', href: '/blog/posts/sam-ink-patch-003.html', mins: '1 min', appendix: true }
   ];
